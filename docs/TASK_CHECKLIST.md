@@ -9,8 +9,8 @@ Tujuan: melacak kemajuan. Centang hanya setelah diverifikasi; tulis tanggal dan 
 - [ ] Keputusan terbuka dijawab (README.md)
 
 ## F0 Fondasi
-- [ ] F0.1 Inisialisasi repository, `.gitignore` (model, data, `.env`)
-- [ ] F0.2 Periksa `nvidia-smi`, driver, Python 3.12, Node, PostgreSQL
+- [x] F0.1 Inisialisasi repository, `.gitignore` (model, data, `.env`) — 2026-12-30: commit `58fec9b`, `.gitignore` cakupan sensitif
+- [x] F0.2 Periksa `nvidia-smi`, driver, Python 3.12, Node, PostgreSQL — 2026-12-30: tercatat di `research/reports/env.md`
 - [ ] F0.3 Smoke test ONNX Runtime CUDA dan CPU; kunci versi
 - [ ] F0.4 Pilih weight YOLOv8n-face ber-landmark dan `w600k_r50`; catat sumber, lisensi, SHA-256
 - [ ] F0.5 Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak
