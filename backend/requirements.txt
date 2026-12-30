@@ -1,0 +1,10 @@
+# FacePress — Backend Dependencies (F0.3)
+# Dihasilkan dari pip freeze setelah smoke test ONNX Runtime berhasil.
+# Jangan mencampur onnxruntime dan onnxruntime-gpu sekaligus.
+# CUDA/cuDNN runtime libraries harus tersedia di sistem untuk CUDAExecutionProvider.
+
+flatbuffers==26.12.11
+numpy==2.6.0
+onnxruntime-gpu==1.32.0
+packaging==26.4
+protobuf==7.37.1
