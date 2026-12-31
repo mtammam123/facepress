@@ -1,0 +1,128 @@
+"""FacePress — Computer Vision Core Package (F1).
+
+Pipeline:
+    Detector (SCRFD-500M_KPS) -> Quality Check -> Alignment (5-landmark) ->
+    Recognizer (MobileFaceNet@WebFace600K) -> Matcher (cosine similarity + margin)
+"""
+
+from .alignment import FaceAligner, REFERENCE_LANDMARKS, estimate_similarity_matrix
+from .config import (
+    MOBILEFACENET_SPEC,
+    MOBILEFACENET_WEBFACE600K_SHA256,
+    PROVISIONAL_MATCH_MARGIN,
+    PROVISIONAL_MATCH_THRESHOLD,
+    SCRFD_500M_KPS_SHA256,
+    SCRFD_500M_SPEC,
+    AlignmentConfig,
+    DetectorConfig,
+    MatcherConfig,
+    ModelSpec,
+    QualityConfig,
+    RecognizerConfig,
+)
+from .detector import SCRFDDetector, distance2bbox, distance2kps, letterbox_image, nms_boxes
+from .exceptions import (
+    AlignmentError,
+    CVError,
+    EmbeddingDimensionError,
+    InvalidImageError,
+    ModelError,
+    ModelHashMismatchError,
+    ModelLoadError,
+    ModelNotFoundError,
+    ModelValidationError,
+)
+from .interface import (
+    Detection,
+    DetectorInterface,
+    FaceEmbedding,
+    GalleryEntry,
+    IdentifyResult,
+    MatchResult,
+    RecognizerInterface,
+)
+from .matcher import FaceMatcher, cosine_similarity
+from .model_utils import (
+    LoadedModelInfo,
+    ModelIOSpec,
+    compute_sha256,
+    load_onnx_session,
+    validate_bgr_image,
+    validate_model_file,
+)
+from .quality import (
+    ERR_EXTREME_POSE,
+    ERR_FACE_OUT_OF_BOUNDS,
+    ERR_FACE_TOO_SMALL,
+    ERR_IMAGE_BLURRY,
+    ERR_INVALID_LANDMARKS,
+    ERR_MISSING_LANDMARKS,
+    ERR_MULTIPLE_FACES,
+    ERR_NO_FACE,
+    ERR_TOO_BRIGHT,
+    ERR_TOO_DARK,
+    FaceQualityChecker,
+    QualityResult,
+)
+from .recognizer import MobileFaceNetRecognizer, l2_normalize
+
+__all__ = [
+    "AlignmentConfig",
+    "AlignmentError",
+    "CVError",
+    "Detection",
+    "DetectorConfig",
+    "DetectorInterface",
+    "ERR_EXTREME_POSE",
+    "ERR_FACE_OUT_OF_BOUNDS",
+    "ERR_FACE_TOO_SMALL",
+    "ERR_IMAGE_BLURRY",
+    "ERR_INVALID_LANDMARKS",
+    "ERR_MISSING_LANDMARKS",
+    "ERR_MULTIPLE_FACES",
+    "ERR_NO_FACE",
+    "ERR_TOO_BRIGHT",
+    "ERR_TOO_DARK",
+    "EmbeddingDimensionError",
+    "FaceAligner",
+    "FaceEmbedding",
+    "FaceMatcher",
+    "FaceQualityChecker",
+    "GalleryEntry",
+    "IdentifyResult",
+    "InvalidImageError",
+    "LoadedModelInfo",
+    "MOBILEFACENET_SPEC",
+    "MOBILEFACENET_WEBFACE600K_SHA256",
+    "MatchResult",
+    "MatcherConfig",
+    "MobileFaceNetRecognizer",
+    "ModelError",
+    "ModelHashMismatchError",
+    "ModelIOSpec",
+    "ModelLoadError",
+    "ModelNotFoundError",
+    "ModelSpec",
+    "ModelValidationError",
+    "PROVISIONAL_MATCH_MARGIN",
+    "PROVISIONAL_MATCH_THRESHOLD",
+    "QualityConfig",
+    "QualityResult",
+    "REFERENCE_LANDMARKS",
+    "RecognizerConfig",
+    "RecognizerInterface",
+    "SCRFDDetector",
+    "SCRFD_500M_KPS_SHA256",
+    "SCRFD_500M_SPEC",
+    "compute_sha256",
+    "cosine_similarity",
+    "distance2bbox",
+    "distance2kps",
+    "estimate_similarity_matrix",
+    "l2_normalize",
+    "letterbox_image",
+    "load_onnx_session",
+    "nms_boxes",
+    "validate_bgr_image",
+    "validate_model_file",
+]

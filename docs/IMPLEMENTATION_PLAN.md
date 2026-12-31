@@ -14,6 +14,8 @@ Tujuan: tugas konkret per fase. Status dicatat di TASK_CHECKLIST.md. Pelaksanaan
 | F0.5 | Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak | Pengajuan terkirim |
 
 ## F1 Inti CV (`backend/app/cv`)
+> Status 2027-01-01: F1.1–F1.6 selesai pada CPU (model SCRFD-500M_KPS + MobileFaceNet@WebFace600K sesuai F0.4). Benchmark GPU menunggu perbaikan provider CUDA; ketidaksesuaian terhadap dokumentasi awal (YOLOv8 + ArcFace) dicatat di `research/reports/f1-computer-vision.md` dan menunggu persetujuan pemilik proyek.
+
 | ID | Tugas | Selesai bila |
 |---|---|---|
 | F1.1 | Antarmuka dan verifikasi hash model | Tes unit lulus |

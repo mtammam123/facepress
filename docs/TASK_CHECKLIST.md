@@ -16,12 +16,12 @@ Tujuan: melacak kemajuan. Centang hanya setelah diverifikasi; tulis tanggal dan 
 - [ ] F0.5 Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak
 
 ## F1 Inti CV (`backend/app/cv`)
-- [ ] F1.1 Antarmuka dan verifikasi hash model
-- [ ] F1.2 Detector: letterbox, decode, NMS, landmark
-- [ ] F1.3 Cek kualitas dan jumlah wajah
-- [ ] F1.4 Alignment dan recognizer
-- [ ] F1.5 Matcher (T, M)
-- [ ] F1.6 Skrip benchmark awal
+- [x] F1.1 Antarmuka dan verifikasi hash model — 2027-01-01: `interface.py`, `model_utils.py`, `exceptions.py`, `config.py`; 14/14 tes lulus
+- [x] F1.2 Detector: letterbox, decode, NMS, landmark — 2027-01-01: `detector.py` (SCRFD-500M_KPS); cocok referensi pada 6 wajah `t1.jpg`
+- [x] F1.3 Cek kualitas dan jumlah wajah — 2027-01-01: `quality.py` (6 aspek, 10 kode error); 14/14 tes lulus
+- [x] F1.4 Alignment dan recognizer — 2027-01-01: `alignment.py` & `recognizer.py` (`w600k_mbf.onnx`); identik vs `norm_crop`, cosine > 0,99999 vs `ArcFaceONNX`
+- [x] F1.5 Matcher (T, M) — 2027-01-01: `matcher.py` (nilai sementara T=0,40, M=0,05, `calibrated=False`); 10/10 tes lulus
+- [x] F1.6 Skrip benchmark awal — 2027-01-01: `backend/benchmark_cv.py`; CPU p95 223,47 ms, peak RSS 192 MiB; GPU belum aktif (lihat `research/reports/f1-computer-vision.md`)
 
 ## F2 Backend inti
 - [ ] F2.1 Kerangka FastAPI, konfigurasi per environment, validasi start
