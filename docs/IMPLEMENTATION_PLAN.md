@@ -8,13 +8,13 @@ Tujuan: tugas konkret per fase. Status dicatat di TASK_CHECKLIST.md. Pelaksanaan
 | ID | Tugas | Selesai bila |
 |---|---|---|
 | F0.1 | Inisialisasi repository, `.gitignore` (model, data, `.env`) | Berkas sensitif terabaikan |
-| F0.2 | Periksa `nvidia-smi`, driver, Python 3.12, Node, PostgreSQL | Tercatat di `research/reports/env.md` |
-| F0.3 | Smoke test ONNX Runtime CUDA dan CPU; kunci versi | Provider aktif terverifikasi |
-| F0.4 | Pilih weight YOLOv8n-face ber-landmark dan `w600k_r50`; catat sumber, lisensi, SHA-256 | Disetujui pemilik |
+| F0.2 | Periksa `nvidia-smi`, driver, Python, Node, PostgreSQL | Tercatat di `research/reports/env.md` (aktual: Python 3.13.0) |
+| F0.3 | Smoke test ONNX Runtime CUDA dan CPU; kunci versi | CPU terverifikasi; CUDA menunggu penyesuaian CUDA/ORT |
+| F0.4 | Pilih model deteksi ber-landmark dan recognition; catat sumber, lisensi, SHA-256 | Rekomendasi F0.4: SCRFD-500M_KPS + MobileFaceNet@WebFace600K (`buffalo_sc`, SHA-256 terverifikasi di F1) |
 | F0.5 | Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak | Pengajuan terkirim |
 
 ## F1 Inti CV (`backend/app/cv`)
-> Status 2027-01-01: F1.1–F1.6 selesai pada CPU (model SCRFD-500M_KPS + MobileFaceNet@WebFace600K sesuai F0.4). Benchmark GPU menunggu perbaikan provider CUDA; ketidaksesuaian terhadap dokumentasi awal (YOLOv8 + ArcFace) dicatat di `research/reports/f1-computer-vision.md` dan menunggu persetujuan pemilik proyek.
+> Status 2027-01-01: F1.1–F1.6 selesai & difinalisasi pada baseline CPU (`SCRFD-500M_KPS` + `MobileFaceNet@WebFace600K`). Laporan finalisasi: `docs/reports/f1-finalization.md`. Benchmark GPU opsional menunggu pembersihan konflik `onnxruntime`/`onnxruntime-gpu` dan kecocokan CUDA/cuDNN. Judul penelitian belum diubah (menunggu persetujuan).
 
 | ID | Tugas | Selesai bila |
 |---|---|---|

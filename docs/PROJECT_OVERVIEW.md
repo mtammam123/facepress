@@ -1,17 +1,19 @@
 # FacePress — Project Overview
 
-Versi 0.2 (hasil audit, menunggu tinjauan) · 30 Desember 2026
+Versi 0.3 (sinkronisasi pasca-F1) · 1 Januari 2027
 
 ## 1. Identitas
 **Judul:** Sistem Presensi Mahasiswa Berbasis Pengenalan Wajah Menggunakan YOLOv8 dan ArcFace.
 
-FacePress adalah prototype presensi mahasiswa. YOLOv8 mendeteksi wajah, ArcFace menghasilkan representasi (embedding) wajah, lalu sistem mencatat kehadiran pada sesi perkuliahan yang aktif.
+> **Catatan sinkronisasi model (F0.4 / F1):** Judul penelitian di atas **belum diubah** dan menunggu persetujuan pemilik proyek/pembimbing apabila perlu disesuaikan. Pada implementasi aktual F1, FacePress menggunakan **SCRFD-500M_KPS** (deteksi wajah + 5 landmark) dan **MobileFaceNet@WebFace600K** (ekstraksi embedding 512-d) via ONNX Runtime CPU sesuai rekomendasi [f04-model-selection.md](../research/reports/f04-model-selection.md) untuk menghindari risiko copyleft GPL-3.0/AGPL-3.0 dan menyesuaikan batas RAM 8 GB.
+
+FacePress adalah prototype presensi mahasiswa. Detector wajah (implementasi aktual: SCRFD-500M_KPS) mendeteksi wajah beserta 5 landmark, model pengenalan wajah (implementasi aktual: MobileFaceNet@WebFace600K) menghasilkan representasi (embedding) 512-d, lalu sistem mencatat kehadiran pada sesi perkuliahan yang aktif.
 
 ## 2. Tujuan dan Ukuran Keberhasilan
 | Kode | Tujuan | Bukti keberhasilan |
 |---|---|---|
 | G1 | Presensi otomatis berbasis wajah | Alur presensi webcam lulus uji fungsional |
-| G2 | Integrasi YOLOv8 dan ArcFace | Pipeline deteksi, alignment, dan pencocokan berjalan |
+| G2 | Integrasi pipeline deteksi dan pengenalan wajah (F1 aktual: SCRFD-500M_KPS + MobileFaceNet@WebFace600K) | Pipeline deteksi, cek kualitas, alignment, embedding, dan pencocokan lulus uji |
 | G3 | Mengurangi kecurangan | Duplikasi ditolak (MVP); percobaan spoofing diukur dan dilaporkan, dengan atau tanpa liveness |
 | G4 | Mempermudah pengelolaan data | Rekap dan koreksi beraudit berjalan (MVP); ekspor PDF/Excel (Tambahan) |
 | G5 | Menguji akurasi dan performa | Laporan FAR, FRR, TAR, ROC, mAP, dan latensi dari pengujian nyata |
@@ -22,8 +24,8 @@ G3 bersifat terbatas: sistem **mengurangi**, bukan menghilangkan, peluang titip 
 ## 3. Analisis Kelayakan
 | Aspek | Penilaian | Catatan |
 |---|---|---|
-| Teknis | Layak | Memakai model pretrained; tidak perlu melatih ArcFace dari nol |
-| Perangkat | Layak dengan batasan | RTX 2050 dan RAM 8 GB cukup untuk inference; training YOLOv8n hanya dengan batch kecil |
+| Teknis | Layak | Memakai model pretrained (`buffalo_sc`); tidak perlu melatih model dari nol |
+| Perangkat | Layak dengan batasan | CPU baseline berjalan lancar (p95 end-to-end 223,5 ms, peak RAM 192 MiB); GPU RTX 2050 4 GB belum diaktifkan pada ORT 1.32.0 |
 | Data | Bersyarat | Data wajah memerlukan persetujuan tertulis partisipan |
 | Lisensi | Layak untuk riset; **belum jelas untuk pilot** | Lihat SYSTEM_ARCHITECTURE.md bagian 3 |
 | Hukum | Bersyarat | Data biometrik tergolong data pribadi spesifik |
@@ -56,7 +58,7 @@ Dikerjakan oleh **satu orang**, sehingga lingkup dibagi bertingkat. Prioritas ri
 |---|---|---|
 | **Wajib (MVP)** | Autentikasi, mahasiswa, dosen, akademik, persetujuan dan registrasi wajah, pengenalan wajah, presensi kiosk dan manual, demo unggah foto, pengelolaan presensi, keamanan dan audit, konfigurasi, evaluasi akurasi dan performa | Harus selesai dan teruji |
 | **Tambahan** | Liveness dasar, dashboard, ekspor PDF/Excel | Dikerjakan setelah MVP lulus uji |
-| **Ditunda** | Presensi mandiri 1:1, fine-tuning YOLOv8, deployment pilot | Tidak dikerjakan tanpa keputusan baru |
+| **Ditunda** | Presensi mandiri 1:1, fine-tuning detector, deployment pilot | Tidak dikerjakan tanpa keputusan baru |
 
 **Tidak termasuk:** aplikasi mobile native, integrasi SIAKAD, presensi mandiri dari luar kelas, pengenalan banyak wajah sekaligus, pengawasan CCTV, penentuan emosi/usia/jenis kelamin, dan deployment multi-kampus.
 
@@ -84,14 +86,15 @@ Dikerjakan oleh **satu orang**, sehingga lingkup dibagi bertingkat. Prioritas ri
 - Untuk publikasi atau presentasi di luar pengujian internal, disarankan memakai foto anggota tim yang memberikan persetujuan, dengan alur yang sama.
 
 ## 9. Status Dokumentasi
-Status per 30 Desember 2026. "Draf" berarti sudah ditulis tetapi **belum disetujui**. Belum ada kode aplikasi.
+Status per 1 Januari 2027. Inti Computer Vision (`backend/app/cv/`) telah selesai diimplementasikan dan diuji pada jalur CPU (F1). Backend API, database aplikasi, dan frontend belum dimulai (menunggu persetujuan F2).
 
 | No | Dokumen | Lokasi | Status |
 |---|---|---|---|
-| 1–4 | PROJECT_OVERVIEW, PROJECT_REQUIREMENTS, SRS, SYSTEM_ARCHITECTURE | `docs/` | Draf 0.2 (diaudit) |
-| 5–9 | DATABASE_DESIGN, API_SPECIFICATION, COMPUTER_VISION_DESIGN, RESEARCH_METHODOLOGY, TESTING_PLAN | `docs/` | Draf 0.1 |
-| 10–13 | SECURITY_AND_PRIVACY, IMPLEMENTATION_ROADMAP, DEPLOYMENT_GUIDE, USER_MANUAL | `docs/` | Draf 0.1 |
-| 14 | CLAUDE.md | akar repository | Draf 0.1 |
+| 1–4 | PROJECT_OVERVIEW, PROJECT_REQUIREMENTS, SRS, SYSTEM_ARCHITECTURE | `docs/` | Disinkronkan ke implementasi F1 (versi 0.3) |
+| 5–6 | DATABASE_DESIGN, API_SPECIFICATION | `docs/` | Draf 0.1 |
+| 7 | COMPUTER_VISION_DESIGN | `docs/` | Disinkronkan ke implementasi F1 (versi 0.2) |
+| 8–13 | RESEARCH_METHODOLOGY, TESTING_PLAN, SECURITY_AND_PRIVACY, IMPLEMENTATION_ROADMAP, DEPLOYMENT_GUIDE, USER_MANUAL | `docs/` | Draf 0.1 (RESEARCH_METHODOLOGY diselaraskan catatan model) |
+| 14 | CLAUDE.md | akar repository | Disinkronkan pasca-F1 |
 | 15 | .clinerules/01-facepress.md | akar repository | Draf 0.1 |
-| 16–18 | IMPLEMENTATION_PLAN, TASK_CHECKLIST, DEVELOPMENT_GUIDE | `docs/` | Draf 0.1 |
-| 19 | README.md | akar repository | Draf 0.1 |
+| 16–18 | IMPLEMENTATION_PLAN, TASK_CHECKLIST, DEVELOPMENT_GUIDE | `docs/` | Diperbarui status F1 |
+| 19 | README.md | akar repository | Disinkronkan pasca-F1 |

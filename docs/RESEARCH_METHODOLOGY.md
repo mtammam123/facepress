@@ -5,7 +5,7 @@ Versi 0.1 · Acuan: PROJECT_REQUIREMENTS.md (NFR), COMPUTER_VISION_DESIGN.md
 Tujuan: menjelaskan cara mengevaluasi sistem. **Belum ada pengumpulan data atau hasil pengujian.**
 
 ## 1. Pertanyaan Penelitian (usulan, perlu persetujuan pembimbing)
-- RQ1: Seberapa akurat pipeline YOLOv8-face + ArcFace pada verifikasi dan identifikasi untuk skala satu kelas?
+- RQ1: Seberapa akurat pipeline deteksi dan pengenalan wajah (implementasi aktual F1: SCRFD-500M_KPS + MobileFaceNet@WebFace600K; judul awal: YOLOv8 + ArcFace) pada verifikasi dan identifikasi untuk skala satu kelas?
 - RQ2: Bagaimana pengaruh pencahayaan, jarak, pose, dan oklusi?
 - RQ3: Berapa latensi pada GPU RTX 2050 dan CPU laptop target?
 - RQ4: Seberapa rentan sistem terhadap serangan foto dan video (dan, bila dikerjakan, apa pengaruh liveness)?
@@ -50,7 +50,7 @@ Pada data kalibrasi, pilih T dan M dengan FRR terkecil yang masih memenuhi targe
 Jika 0 kesalahan teramati pada n percobaan independen, batas atas 95% ≈ 3/n. Mendukung klaim FAR ≤ 0,1% memerlukan sekurangnya sekitar 3.000 percobaan impostor, dan FRR ≤ 5% sekitar 60 percobaan genuine. Pasangan dari sedikit orang **tidak independen**, sehingga laporkan jumlah subjek, jumlah pasangan, dan interval kepercayaan dengan bootstrap per subjek. Klaim dibatasi sesuai kekuatan data.
 
 ## 5. Metrik Deteksi (mAP)
-mAP hanya mengukur **detector**, bukan ArcFace.
+mAP hanya mengukur **detector**, bukan recognizer wajah.
 - Data: set uji sendiri yang dianotasi kotak wajah; opsional subset WIDER FACE validation setelah ketentuan lisensinya diperiksa.
 - TP bila IoU ≥ ambang. Laporkan mAP@0,5 dan mAP@0,5:0,95, precision, recall. Dengan satu kelas, mAP = AP kelas wajah.
 - Kesalahan landmark (NME) dilaporkan bila anotasi landmark tersedia.

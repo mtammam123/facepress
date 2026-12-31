@@ -1,15 +1,15 @@
 # FacePress — System Architecture
 
-Versi 0.2 · Informasi eksternal diperiksa 30 Desember 2026 · Acuan: SRS.md
+Versi 0.3 (sinkronisasi implementasi aktual F1) · 1 Januari 2027 · Acuan: SRS.md
 
 ## 1. Keputusan Arsitektur
 | ID | Keputusan | Alasan | Konsekuensi |
 |---|---|---|---|
 | AD-01 | Modular monolith FastAPI | Sederhana dan hemat memori | Batas modul harus dijaga lewat kode |
-| AD-02 | **YOLOv8n-face dengan 5 landmark** | ArcFace memerlukan alignment; bounding box saja tidak cukup | Perlu weight khusus wajah, bukan `yolov8n.pt` (COCO) |
-| AD-03 | ArcFace ResNet50 (`w600k_r50`, 512-d) sebagai default | Akurasi publikasi lebih tinggi daripada MobileFaceNet | Lebih lambat di CPU |
-| AD-04 | Inference dengan ONNX Runtime; PyTorch hanya untuk training/ekspor | Satu runtime saat aplikasi berjalan, hemat RAM | Perlu uji kesetaraan `.pt` dan `.onnx` |
-| AD-05 | CPU fallback memakai **model yang sama** | Embedding dari model berbeda tidak dapat dibandingkan | Model diganti berarti registrasi ulang |
+| AD-02 | **SCRFD-500M_KPS** (`det_500m.onnx`, 5 landmark) — menggantikan kandidat awal YOLOv8n-face per F0.4 | Ringan (~2,4 MiB), native ONNX + 5 landmark, menghindari copyleft GPL-3.0/AGPL-3.0 | Judul proyek menunggu keputusan resmi apakah disesuaikan |
+| AD-03 | **MobileFaceNet@WebFace600K** (`w600k_mbf.onnx`, 512-d) — menggantikan default awal `w600k_r50` per F0.4 | Sangat ringan (~13 MiB), cepat di CPU, cocok untuk laptop RAM 8 GB | Akurasi pada kondisi sulit/demografi beragam perlu dievaluasi pada F8 |
+| AD-04 | Inference dengan ONNX Runtime (`CPUExecutionProvider` sebagai baseline stabil); PyTorch tidak diperlukan di runtime | Satu runtime ringan saat aplikasi berjalan, hemat RAM | GPU CUDA opsional setelah konflik versi `onnxruntime` & CUDA diselesaikan |
+| AD-05 | CPU fallback memakai **model yang sama** | Embedding dari model berbeda tidak dapat dibandingkan | Model diganti berarti registrasi ulang (`model_id` divalidasi di matcher) |
 | AD-06 | Embedding dienkripsi AES-256-GCM, pencocokan di memori dengan NumPy | Skala satu kelas kecil; pgvector tidak diperlukan | Kunci dikelola di luar database |
 | AD-07 | Browser mengirim frame JPEG lewat HTTP (1–2 fps) | Lebih mudah diuji daripada streaming video | Bukan video real-time penuh |
 | AD-08 | Demo sebagai instance dan database terpisah | Isolasi data dan izin | Konfigurasi ganda |
@@ -22,32 +22,31 @@ Versi di bawah adalah **kandidat**. Versi final dikunci pada Fase 0 setelah smok
 
 | Komponen | Kandidat | Catatan |
 |---|---|---|
-| Python | 3.12 | Dukungan wheel library ML umumnya lebih matang daripada versi terbaru |
-| PyTorch | Rilis stabil dengan wheel CUDA yang cocok | Hanya di environment training |
-| onnxruntime-gpu | `<1.27` (lini CUDA 12.x) | Sejak 1.27 paket PyPI memakai CUDA 13; kunci versi secara eksplisit |
-| OpenCV | `opencv-python-headless` 4.x | Kamera ditangani browser |
-| Node.js | LTS aktif | Untuk React + Vite |
-| PostgreSQL | 16 atau lebih baru | Diinstal native |
+| Python | 3.13.0 (aktif di `backend/.venv`) | Seluruh paket inti F1 berjalan dan lulus uji; `DEVELOPMENT_GUIDE.md` awal menyebut 3.12 |
+| PyTorch | Tidak diperlukan pada runtime aplikasi | Hanya relevan bila suatu saat dilakukan ekspor/training |
+| onnxruntime | `1.32.0` CPU (baseline F1 stabil) | Jalur GPU membutuhkan `onnxruntime-gpu<1.27` (CUDA 12.x) atau toolkit CUDA 13.x + cuDNN 9.x; jangan pasang `onnxruntime` dan `onnxruntime-gpu` sekaligus |
+| OpenCV | `opencv-python-headless` | Kamera ditangani browser; hindari memasang ganda dengan `opencv-python` |
+| Node.js | LTS aktif (v22.20.0 terdeteksi) | Untuk React + Vite |
+| PostgreSQL | 18.1 (native terdeteksi) | Belum diuji migrasi aplikasi (dijadwalkan F2) |
 | Tailwind CSS | 4.x | Konfigurasinya berbeda dari 3.x; jangan dicampur |
 
-**GPU:** RTX 2050 laptop umumnya memiliki VRAM 4 GB (periksa dengan `nvidia-smi`). Inference YOLOv8n dan ResNet50 diperkirakan muat, tetapi harus diukur.
+**GPU:** RTX 2050 laptop memiliki VRAM 4 GB (driver `572.42`, CUDA driver `12.8`). Pada F1, `CPUExecutionProvider` menjadi baseline karena konflik pemasangan ganda `onnxruntime` + `onnxruntime-gpu` dan ketidaksesuaian kebutuhan CUDA 13.x pada ORT `1.32.0`.
 
 **Anggaran sumber daya (laptop 8 GB):**
 - Jalankan **satu** instance backend pada satu waktu (development *atau* demo), dengan satu worker Uvicorn. Dua instance berarti model dimuat dua kali.
-- Model dimuat sekali saat start; inference diserialkan dengan satu antrean; batas memori GPU ONNX Runtime diatur.
-- Training/ekspor PyTorch memakai virtual environment terpisah dan tidak berjalan bersamaan dengan aplikasi.
-- Runtime ONNX tanpa paket `ultralytics` memerlukan decoding output, NMS, dan landmark yang ditulis sendiri serta diuji kesetaraannya.
+- Model dimuat sekali saat start; inference diserialkan dengan satu antrean; batas memori GPU ONNX Runtime diatur bila CUDA diaktifkan.
+- Training/ekspor memakai virtual environment terpisah dan tidak berjalan bersamaan dengan aplikasi.
+- Runtime ONNX memakai decoding multi-stride SCRFD, NMS, dan alignment sendiri (`backend/app/cv/`) tanpa ketergantungan paket `insightface` atau `ultralytics` saat produksi.
 
 **Dependency tambahan:** Alembic (migrasi), Argon2 (kata sandi), `cryptography`, pytest, openpyxl, dan satu library PDF.
 
 ## 3. Lisensi Model dan Dataset
 | Aset | Ketentuan yang ditemukan | Dampak |
 |---|---|---|
-| Ultralytics YOLOv8 | AGPL-3.0 atau Enterprise License | Aplikasi turunan yang didistribusikan atau dilayankan lewat jaringan dapat terkena kewajiban membuka kode |
-| Weight YOLOv8-face pihak ketiga | Label berbeda antar-repository (GPL-3.0, AGPL-3.0, MIT); library UniFace mencatat weight YOLOv8-Face sebagai GPL-3.0 | Pilih satu sumber, simpan lisensi dan SHA-256; klaim MIT atas turunan YOLOv8 perlu dicurigai |
-| WIDER FACE | Dilaporkan CC BY-NC-ND 4.0, riset non-komersial | Periksa ketentuan asli sebelum fine-tuning |
-| Kode InsightFace | MIT | Aman dipakai sesuai MIT |
-| **Model pretrained InsightFace** (termasuk `w600k_r50` dari paket `buffalo_l`) | **Hanya riset non-komersial** | Pilot operasional perlu lisensi; InsightFace mencantumkan recognition-oss-pack@insightface.ai |
+| Kode InsightFace | MIT | Aman dipakai sesuai ketentuan MIT |
+| **Model pretrained InsightFace `buffalo_sc`** (`det_500m.onnx` & `w600k_mbf.onnx` — **aktif di F1**) | **Hanya riset non-komersial** | Sesuai untuk prototype akademik; pilot operasional/komersial wajib memperoleh lisensi (`recognition-oss-pack@insightface.ai`) atau mengganti model |
+| Ultralytics YOLOv8 / YOLOv8-face (tidak dipakai di F1) | AGPL-3.0 / GPL-3.0 / lisensi bobot tidak jelas | Dihindari pada F1 untuk mengurangi risiko copyleft |
+| WIDER FACE | Dilaporkan CC BY-NC-ND 4.0, riset non-komersial | Periksa ketentuan asli sebelum penggunaan riset |
 
 Sumber:
 - https://github.com/deepinsight/insightface (melalui halaman paket https://pypi.org/project/insightface/1.0/)
@@ -68,10 +67,10 @@ flowchart TB
     SVC --> REPO[Repository]
     SVC --> CVI[CV Interface]
     CVI -.->|opsional| L
-    CVI --> DET[Detector YOLOv8]
+    CVI --> DET[SCRFD-500M_KPS]
     CVI --> Q[Quality]
     L[Liveness - Tambahan]
-    CVI --> REC[Recognizer ArcFace]
+    CVI --> REC[MobileFaceNet@WebFace600K]
   end
   REPO --> DB[(PostgreSQL)]
 ```
@@ -89,7 +88,7 @@ facepress/
 ├── backend/{tests,alembic}
 ├── frontend/src/{pages,components,api,routes,auth}
 ├── research/{datasets,experiments,reports}
-├── models/          # tidak di-commit
+├── backend/models/  # tidak di-commit (det_500m.onnx, w600k_mbf.onnx)
 └── docs/
 ```
 

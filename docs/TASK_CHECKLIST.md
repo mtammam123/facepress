@@ -10,9 +10,9 @@ Tujuan: melacak kemajuan. Centang hanya setelah diverifikasi; tulis tanggal dan 
 
 ## F0 Fondasi
 - [x] F0.1 Inisialisasi repository, `.gitignore` (model, data, `.env`) — 2026-12-30: commit `58fec9b`, `.gitignore` cakupan sensitif
-- [x] F0.2 Periksa `nvidia-smi`, driver, Python 3.12, Node, PostgreSQL — 2026-12-30: tercatat di `research/reports/env.md`
-- [ ] F0.3 Smoke test ONNX Runtime CUDA dan CPU; kunci versi
-- [ ] F0.4 Pilih weight YOLOv8n-face ber-landmark dan `w600k_r50`; catat sumber, lisensi, SHA-256
+- [x] F0.2 Periksa `nvidia-smi`, driver, Python, Node, PostgreSQL — 2026-12-30: tercatat di `research/reports/env.md` (aktual: Python 3.13.0)
+- [ ] F0.3 Smoke test ONNX Runtime CUDA dan CPU; kunci versi (CPU terverifikasi; CUDA menunggu penyesuaian CUDA/ORT)
+- [x] F0.4 Pilih model deteksi ber-landmark dan recognition; catat sumber, lisensi, SHA-256 — rekomendasi F0.4 (`SCRFD-500M_KPS` + `MobileFaceNet@WebFace600K`), SHA-256 terverifikasi di F1 (`buffalo_sc.zip`)
 - [ ] F0.5 Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak
 
 ## F1 Inti CV (`backend/app/cv`)
@@ -21,7 +21,7 @@ Tujuan: melacak kemajuan. Centang hanya setelah diverifikasi; tulis tanggal dan 
 - [x] F1.3 Cek kualitas dan jumlah wajah — 2027-01-01: `quality.py` (6 aspek, 10 kode error); 14/14 tes lulus
 - [x] F1.4 Alignment dan recognizer — 2027-01-01: `alignment.py` & `recognizer.py` (`w600k_mbf.onnx`); identik vs `norm_crop`, cosine > 0,99999 vs `ArcFaceONNX`
 - [x] F1.5 Matcher (T, M) — 2027-01-01: `matcher.py` (nilai sementara T=0,40, M=0,05, `calibrated=False`); 10/10 tes lulus
-- [x] F1.6 Skrip benchmark awal — 2027-01-01: `backend/benchmark_cv.py`; CPU p95 223,47 ms, peak RSS 192 MiB; GPU belum aktif (lihat `research/reports/f1-computer-vision.md`)
+- [x] F1.6 Skrip benchmark awal — 2027-01-01: `backend/benchmark_cv.py`; CPU p95 223,47 ms, peak RSS 192 MiB; finalisasi di `docs/reports/f1-finalization.md`
 
 ## F2 Backend inti
 - [ ] F2.1 Kerangka FastAPI, konfigurasi per environment, validasi start

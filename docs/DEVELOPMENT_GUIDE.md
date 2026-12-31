@@ -1,26 +1,25 @@
 # FacePress — Development Guide
 
-Versi 0.1 · Acuan: SYSTEM_ARCHITECTURE.md
+Versi 0.2 (sinkronisasi pasca-F1) · 1 Januari 2027 · Acuan: SYSTEM_ARCHITECTURE.md
 
-Tujuan: penyiapan alat dan standar kerja. Versi adalah kandidat sampai F0 selesai; perintah belum diuji.
+Tujuan: penyiapan alat dan standar kerja. Baseline F1 berjalan pada Python 3.13.0 dan ONNX Runtime CPU.
 
 ## 1. Prasyarat (Windows 11)
-Git, Python 3.12, Node.js LTS, PostgreSQL 16+ (native), driver NVIDIA terbaru, VS Code dengan Cline. Docker tidak dipakai saat development.
+Git, Python 3.13.0 (aktif di `backend/.venv`; dokumen awal menyebut 3.12), Node.js LTS (v22.20.0 terdeteksi), PostgreSQL 18.1 (native terdeteksi), driver NVIDIA terbaru (opsional jika jalur GPU diaktifkan). Docker tidak dipakai saat development.
 
 ## 2. Penyiapan
 ```powershell
 cd backend
-py -3.12 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-# requirements dibuat pada F0; kandidat GPU:
-pip install "onnxruntime-gpu[cuda,cudnn]<1.27"
-python -c "import onnxruntime as o; o.preload_dlls(); print(o.get_available_providers())"
+# Baseline CPU stabil (default F1):
+pip install -r requirements.txt
 ```
-Daftar provider hanya menunjukkan yang tersedia di paket. Pastikan sesi inference benar-benar memakai CUDA (`session.get_providers()`). Untuk mesin tanpa GPU pasang `onnxruntime`, jangan keduanya.
+Jangan memasang `onnxruntime` dan `onnxruntime-gpu` sekaligus, dan jangan memasang `opencv-python` bersama `opencv-python-headless`. Untuk jalur GPU opsional, gunakan `onnxruntime-gpu<1.27` dengan CUDA 12.x/cuDNN yang cocok (atau CUDA 13.x + cuDNN 9.x untuk `onnxruntime-gpu>=1.27`), lalu pastikan sesi inference benar-benar memakai CUDA (`session.get_providers()`).
 
 Database: buat user dan database terpisah untuk `facepress`, `facepress_demo`, `facepress_test`. Salin `.env.example` ke `.env.<environment>`.
 
-Model: letakkan di `models/` (tidak di-commit) beserta catatan sumber, lisensi, dan SHA-256.
+Model: letakkan di `backend/models/` (tidak di-commit) beserta catatan sumber, lisensi, dan SHA-256.
 
 Training/ekspor (bila perlu) memakai venv terpisah di `research/`.
 

@@ -1,9 +1,9 @@
 # FacePress — Panduan untuk Claude dan Cline
 
-Prototype akademik presensi wajah (YOLOv8n-face + ArcFace), dikerjakan satu orang. Stack: FastAPI, React + Vite + Tailwind 4, PostgreSQL, ONNX Runtime. Laptop target: Windows 11, RAM 8 GB, RTX 2050.
+Prototype akademik presensi wajah (implementasi aktual F1: **SCRFD-500M_KPS + MobileFaceNet@WebFace600K** via ONNX Runtime CPU; judul penelitian awal masih menyebut YOLOv8 dan ArcFace menunggu persetujuan penyesuaian), dikerjakan satu orang. Stack: FastAPI, React + Vite + Tailwind 4, PostgreSQL, ONNX Runtime. Laptop target: Windows 11, RAM 8 GB, RTX 2050.
 
 ## Status
-Tahap dokumentasi. **Jangan menulis kode aplikasi sampai pemilik proyek menyatakan dokumentasi disetujui dan menyebut fase yang boleh dikerjakan.** Perbarui bagian ini setelahnya.
+Fase **F1 (Inti CV `backend/app/cv/`) selesai dan difinalisasi** pada baseline CPU (58 passed). **Jangan memulai F2 (Backend Inti FastAPI) sebelum pemilik proyek menyetujui hasil finalisasi F1.** Perbarui bagian ini setelahnya.
 
 ## Baca sesuai tugas
 | Tugas | Dokumen |
@@ -30,7 +30,7 @@ Urutan acuan bila berbeda: REQUIREMENTS → SRS → ARCHITECTURE → dokumen des
 ## Aturan arsitektur
 - `api` → `services` → `repositories`. `services` tidak mengimpor FastAPI. Hanya `repositories` mengakses database.
 - `cv` tidak mengenal database, HTTP, atau mahasiswa. Detector dan recognizer di balik antarmuka.
-- Runtime memakai ONNX Runtime; jangan mengimpor `torch` atau `ultralytics` di aplikasi.
+- Runtime memakai ONNX Runtime; jangan mengimpor `torch`, `ultralytics`, atau `insightface` di kode runtime `backend/app/`. (`insightface` hanya dipakai untuk verifikasi referensi di test suite.)
 - Waktu dari server, disimpan UTC.
 - Kode `app/demo` hanya dimuat saat `APP_ENV=demo`.
 

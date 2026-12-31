@@ -1,10 +1,23 @@
-# FacePress — Backend Dependencies (F0.3)
-# Dihasilkan dari pip freeze setelah smoke test ONNX Runtime berhasil.
-# Jangan mencampur onnxruntime dan onnxruntime-gpu sekaligus.
-# CUDA/cuDNN runtime libraries harus tersedia di sistem untuk CUDAExecutionProvider.
+# FacePress — Backend Runtime Dependencies (CPU Baseline, F1 Finalization)
+#
+# ATURAN PENTING (hindari konflik binary):
+# 1. Jangan memasang `onnxruntime` dan `onnxruntime-gpu` sekaligus.
+#    Baseline F1 menggunakan `onnxruntime` (CPUExecutionProvider).
+#    Untuk jalur GPU opsional, gunakan environment terpisah dengan
+#    `onnxruntime-gpu<1.27` (CUDA 12.x) atau CUDA 13.x + cuDNN 9.x (ORT >=1.27).
+# 2. Jangan memasang `opencv-python` dan `opencv-python-headless` sekaligus.
+#    Backend tidak membutuhkan GUI OpenCV, sehingga gunakan headless.
+# 3. Paket `insightface` hanya digunakan untuk verifikasi referensi di test suite
+#    (dan menarik `onnxruntime` + `opencv-python` sebagai dependency transitif).
+#    Jangan mengimpor `insightface`, `torch`, atau `ultralytics` di runtime `backend/app/`.
 
+# --- ONNX Runtime (CPU Baseline) ---
+onnxruntime==1.32.0
 flatbuffers==26.12.11
-numpy==2.6.0
-onnxruntime-gpu==1.32.0
 packaging==26.4
 protobuf==7.37.1
+
+# --- Computer Vision Runtime ---
+numpy==2.6.0
+opencv-python-headless==5.1.0.95
+scikit-image==0.26.0
