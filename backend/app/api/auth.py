@@ -15,7 +15,9 @@ from app.api.deps import AuthSvc, CurrentUser, DbSession
 from app.core.errors import AppError
 from app.core.security import verify_csrf_token
 from app.schemas.auth import LoginRequest, TokenResponse, UserPublic
+from app.schemas.users import ChangePasswordRequest, MessageResponse
 from app.services.auth_service import AuthenticationError
+from app.services.user_service import UserService, UserServiceError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -169,3 +171,27 @@ def logout(
 def get_me(current_user: CurrentUser) -> UserPublic:
     """Kembalikan profil akun pengguna yang sedang login (tanpa data sensitif)."""
     return UserPublic.model_validate(current_user)
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    current_user: CurrentUser,
+) -> MessageResponse:
+    """Ubah kata sandi pengguna aktif dan cabut seluruh refresh token lama."""
+    svc = UserService()
+    try:
+        svc.change_password(
+            db,
+            user=current_user,
+            old_password=payload.old_password,
+            new_password=payload.new_password,
+            ip=_client_ip(request),
+        )
+    except UserServiceError as exc:
+        raise AppError(code=exc.code, message=exc.message, status_code=exc.status_code) from exc
+    _clear_auth_cookies(response)
+    return MessageResponse(message="Kata sandi berhasil diperbarui. Silakan login kembali.")
