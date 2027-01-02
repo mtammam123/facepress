@@ -13,6 +13,7 @@ from app.api.router import build_api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if is_prod else "/openapi.json",
     )
     app.state.settings = cfg
+    app.state.auth_rate_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
 
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
