@@ -43,6 +43,7 @@ package-lock.json
 
 # --- Models, data, face photos, embeddings (tidak boleh di-commit) ---
 models/
+!backend/app/models/
 model/
 weights/
 *.onnx
