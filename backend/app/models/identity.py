@@ -14,10 +14,11 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import UUID_PK_DEFAULT, Base, TimestampMixin, UuidType
+from app.core.database import UUID_PK_DEFAULT, Base, TimestampMixin, UuidType, utcnow
 
 USER_ROLES = ("super_admin", "academic_admin", "lecturer", "student", "demo_tester")
 STUDENT_STATUSES = ("active", "graduated", "withdrawn")
@@ -32,7 +33,7 @@ class User(TimestampMixin, Base):
             "role IN ('super_admin', 'academic_admin', 'lecturer', 'student', 'demo_tester')",
             name="ck_users_role",
         ),
-        Index("uq_users_username_lower", func.lower("username"), unique=True),
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -62,7 +63,10 @@ class RefreshToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+        DateTime(timezone=True),
+        default=utcnow,
+        nullable=False,
+        server_default=func.now(),
     )
 
 
