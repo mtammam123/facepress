@@ -1,0 +1,20 @@
+# FacePress — Backend Development & QA Dependencies
+#
+# Instalasi di environment development bersih (CPU baseline):
+#   pip install -r requirements-dev.txt
+#
+# CATATAN:
+# File ini sengaja TIDAK menyertakan `insightface` atau `onnx` karena
+# `insightface` menarik `onnxruntime` (CPU) dan `opencv-python` yang bentrok
+# dengan `onnxruntime-gpu` dan `opencv-python-headless`.
+# Untuk pengujian perbandingan referensi resmi InsightFace, gunakan virtual
+# environment terpisah dengan `requirements-verify.txt`.
+
+-r requirements.txt
+
+# --- Testing ---
+pytest==9.2.0
+
+# --- Linting, Formatting & Static Type Checking ---
+ruff>=0.9.0,<1.0.0
+mypy>=1.14.0,<2.0.0

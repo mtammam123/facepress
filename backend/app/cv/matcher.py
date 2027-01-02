@@ -12,7 +12,7 @@ Mendukung:
 from __future__ import annotations
 
 import logging
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -48,7 +48,7 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
 class FaceMatcher:
     """Pencocok embedding wajah berbasis cosine similarity."""
 
-    def __init__(self, config: Optional[MatcherConfig] = None) -> None:
+    def __init__(self, config: MatcherConfig | None = None) -> None:
         """Inisialisasi matcher.
 
         Jika ``config`` tidak diberikan, menggunakan ``MatcherConfig()`` dengan
@@ -78,10 +78,10 @@ class FaceMatcher:
         self,
         query_embedding: FaceEmbedding,
         reference_embeddings: Sequence[FaceEmbedding],
-    ) -> List[MatchResult]:
+    ) -> list[MatchResult]:
         """Cocokkan query terhadap daftar embedding referensi (1:1 per item)."""
         self._validate_model_id(query_embedding)
-        results: List[MatchResult] = []
+        results: list[MatchResult] = []
         for ref in reference_embeddings:
             self._validate_model_id(ref)
             sim = cosine_similarity(query_embedding.embedding, ref.embedding)
@@ -106,7 +106,7 @@ class FaceMatcher:
         self,
         query_embedding: FaceEmbedding,
         reference_embeddings: Sequence[FaceEmbedding],
-    ) -> Optional[MatchResult]:
+    ) -> MatchResult | None:
         """Cari referensi dengan similarity tertinggi, atau None jika kosong."""
         if not reference_embeddings:
             return None
@@ -142,7 +142,7 @@ class FaceMatcher:
                 calibrated=self.config.calibrated,
             )
 
-        scored: List[tuple[str, float]] = []
+        scored: list[tuple[str, float]] = []
         for entry in valid_entries:
             max_sim = -1.0
             for sample in entry.embeddings:
@@ -154,11 +154,13 @@ class FaceMatcher:
 
         scored.sort(key=lambda item: item[1], reverse=True)
         best_id, s1 = scored[0]
-        s2: Optional[float] = scored[1][1] if len(scored) > 1 else None
-        actual_margin: Optional[float] = (s1 - s2) if s2 is not None else None
+        s2: float | None = scored[1][1] if len(scored) > 1 else None
+        actual_margin: float | None = (s1 - s2) if s2 is not None else None
 
         passes_threshold = s1 >= self.config.threshold
-        passes_margin = s2 is None or (actual_margin is not None and actual_margin >= self.config.margin)
+        passes_margin = s2 is None or (
+            actual_margin is not None and actual_margin >= self.config.margin
+        )
 
         if passes_threshold and passes_margin:
             return IdentifyResult(

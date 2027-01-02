@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.app.cv.interface import Detection
+from app.cv.interface import Detection
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-MODELS_DIR = PROJECT_ROOT / "backend" / "models"
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+MODELS_DIR = BACKEND_DIR / "models"
 DET_MODEL_PATH = MODELS_DIR / "det_500m.onnx"
 REC_MODEL_PATH = MODELS_DIR / "w600k_mbf.onnx"
 

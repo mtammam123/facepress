@@ -13,8 +13,8 @@ import cv2
 import numpy as np
 import pytest
 
-from backend.app.cv.alignment import FaceAligner
-from backend.app.cv.config import (
+from app.cv.alignment import FaceAligner
+from app.cv.config import (
     MOBILEFACENET_WEBFACE600K_SHA256,
     SCRFD_500M_KPS_SHA256,
     DetectorConfig,
@@ -22,13 +22,16 @@ from backend.app.cv.config import (
     QualityConfig,
     RecognizerConfig,
 )
-from backend.app.cv.detector import SCRFDDetector
-from backend.app.cv.interface import GalleryEntry
-from backend.app.cv.matcher import FaceMatcher, cosine_similarity
-from backend.app.cv.quality import ERR_MULTIPLE_FACES, FaceQualityChecker
-from backend.app.cv.recognizer import MobileFaceNetRecognizer
+from app.cv.detector import SCRFDDetector
+from app.cv.interface import GalleryEntry
+from app.cv.matcher import FaceMatcher, cosine_similarity
+from app.cv.quality import ERR_MULTIPLE_FACES, FaceQualityChecker
+from app.cv.recognizer import MobileFaceNetRecognizer
 
-from conftest import DET_MODEL_PATH, REC_MODEL_PATH
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+MODELS_DIR = BACKEND_DIR / "models"
+DET_MODEL_PATH = MODELS_DIR / "det_500m.onnx"
+REC_MODEL_PATH = MODELS_DIR / "w600k_mbf.onnx"
 
 requires_models = pytest.mark.skipif(
     not (DET_MODEL_PATH.is_file() and REC_MODEL_PATH.is_file()),
@@ -37,8 +40,9 @@ requires_models = pytest.mark.skipif(
 
 
 def _sample_img_path(name: str) -> Path:
-    import insightface
-
+    insightface = pytest.importorskip(
+        "insightface", reason="Paket opsional insightface tidak terpasang"
+    )
     return Path(insightface.__file__).parent / "data" / "images" / name
 
 
@@ -75,6 +79,7 @@ def recognizer() -> MobileFaceNetRecognizer:
     )
 
 
+@pytest.mark.integration
 @requires_models
 def test_models_load_with_verified_sha256(
     detector: SCRFDDetector, recognizer: MobileFaceNetRecognizer
@@ -88,8 +93,11 @@ def test_models_load_with_verified_sha256(
     assert "CPUExecutionProvider" in recognizer.model_info.active_providers
 
 
+@pytest.mark.integration
+@pytest.mark.reference
 @requires_models
 def test_detector_matches_insightface_reference_multi_face(detector: SCRFDDetector) -> None:
+    pytest.importorskip("insightface", reason="Paket opsional insightface tidak terpasang")
     from insightface.model_zoo.scrfd import SCRFD
 
     img = cv2.imread(str(_sample_img_path("t1.jpg")))
@@ -108,6 +116,8 @@ def test_detector_matches_insightface_reference_multi_face(detector: SCRFDDetect
         np.testing.assert_allclose(det.landmarks, ref_kpss[i], atol=1e-2)
 
 
+@pytest.mark.integration
+@pytest.mark.reference
 @requires_models
 def test_detector_single_face_on_canvas_and_quality_passes(detector: SCRFDDetector) -> None:
     raw_face = cv2.imread(str(_sample_img_path("Tom_Hanks_54745.png")))
@@ -124,6 +134,8 @@ def test_detector_single_face_on_canvas_and_quality_passes(detector: SCRFDDetect
     assert quality.brightness_score is not None
 
 
+@pytest.mark.integration
+@pytest.mark.reference
 @requires_models
 def test_detector_and_quality_on_multi_face_image(detector: SCRFDDetector) -> None:
     img = cv2.imread(str(_sample_img_path("t1.jpg")))
@@ -137,10 +149,13 @@ def test_detector_and_quality_on_multi_face_image(detector: SCRFDDetector) -> No
     assert quality.error_code == ERR_MULTIPLE_FACES
 
 
+@pytest.mark.integration
+@pytest.mark.reference
 @requires_models
 def test_recognizer_matches_insightface_reference_and_l2_normalized(
     detector: SCRFDDetector, recognizer: MobileFaceNetRecognizer
 ) -> None:
+    pytest.importorskip("insightface", reason="Paket opsional insightface tidak terpasang")
     from insightface.model_zoo.arcface_onnx import ArcFaceONNX
     from insightface.utils import face_align
 
@@ -169,6 +184,8 @@ def test_recognizer_matches_insightface_reference_and_l2_normalized(
     assert sim > 0.99999
 
 
+@pytest.mark.integration
+@pytest.mark.reference
 @requires_models
 def test_end_to_end_same_vs_different_identity(
     detector: SCRFDDetector, recognizer: MobileFaceNetRecognizer

@@ -5,10 +5,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from backend.app.cv.alignment import FaceAligner, estimate_similarity_matrix
-from backend.app.cv.config import AlignmentConfig
-from backend.app.cv.exceptions import AlignmentError
-from backend.app.cv.interface import Detection
+from app.cv.alignment import FaceAligner, estimate_similarity_matrix
+from app.cv.config import AlignmentConfig
+from app.cv.exceptions import AlignmentError
+from app.cv.interface import Detection
 
 
 def _make_image(h: int = 240, w: int = 320) -> np.ndarray:
@@ -37,7 +37,9 @@ def test_aligner_output_size() -> None:
     assert aligned.shape == (112, 112, 3)
 
 
+@pytest.mark.reference
 def test_aligner_matches_insightface_norm_crop() -> None:
+    pytest.importorskip("insightface", reason="Paket opsional insightface tidak terpasang")
     from insightface.utils import face_align
 
     image = _make_image()

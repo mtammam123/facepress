@@ -19,41 +19,42 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import cv2
 import numpy as np
 import onnxruntime as ort
 
-# Pastikan root repository ada di sys.path saat dijalankan sebagai skrip langsung.
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+# Pastikan direktori backend ada di sys.path saat dijalankan sebagai skrip langsung.
+BACKEND_DIR = Path(__file__).resolve().parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
-from backend.app.cv import (
+from app.cv import (  # noqa: E402
+    MOBILEFACENET_WEBFACE600K_SHA256,
+    SCRFD_500M_KPS_SHA256,
     DetectorConfig,
     FaceAligner,
     FaceEmbedding,
     FaceMatcher,
     FaceQualityChecker,
     GalleryEntry,
-    MOBILEFACENET_WEBFACE600K_SHA256,
     MatcherConfig,
     MobileFaceNetRecognizer,
     QualityConfig,
     RecognizerConfig,
     SCRFDDetector,
-    SCRFD_500M_KPS_SHA256,
 )
 
-MODELS_DIR = PROJECT_ROOT / "backend" / "models"
+MODELS_DIR = BACKEND_DIR / "models"
 DET_MODEL = MODELS_DIR / "det_500m.onnx"
 REC_MODEL = MODELS_DIR / "w600k_mbf.onnx"
 
 
-def get_process_rss_mb() -> Dict[str, Optional[float]]:
+def get_process_rss_mb() -> dict[str, float | None]:
     """Ambil penggunaan RAM proses aktual (MiB) tanpa dependency eksternal."""
     if os.name == "nt":
+
         class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
             _fields_ = [
                 ("cb", ctypes.wintypes.DWORD),
@@ -80,9 +81,7 @@ def get_process_rss_mb() -> Dict[str, Optional[float]]:
         ]
         psapi.GetProcessMemoryInfo.restype = ctypes.wintypes.BOOL
         handle = kernel32.GetCurrentProcess()
-        ok = psapi.GetProcessMemoryInfo(
-            handle, ctypes.byref(counters), counters.cb
-        )
+        ok = psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
         if ok:
             return {
                 "rss_mib": round(counters.WorkingSetSize / (1024 * 1024), 2),
@@ -91,7 +90,7 @@ def get_process_rss_mb() -> Dict[str, Optional[float]]:
     return {"rss_mib": None, "peak_rss_mib": None}
 
 
-def get_gpu_vram_snapshot() -> Dict[str, Any]:
+def get_gpu_vram_snapshot() -> dict[str, Any]:
     """Periksa status GPU dan VRAM melalui nvidia-smi jika tersedia."""
     nvsmi = shutil.which("nvidia-smi")
     if not nvsmi:
@@ -124,7 +123,7 @@ def get_gpu_vram_snapshot() -> Dict[str, Any]:
         return {"available": False, "reason": str(exc)}
 
 
-def summarize_ms(samples_ms: List[float]) -> Dict[str, float]:
+def summarize_ms(samples_ms: list[float]) -> dict[str, float]:
     arr = np.asarray(samples_ms, dtype=np.float64)
     return {
         "runs": int(arr.size),
@@ -140,9 +139,7 @@ def make_test_single_face_canvas() -> np.ndarray:
     """Bangun citra uji 640x480 dari sampel legal bawaan paket insightface."""
     import insightface
 
-    sample_path = (
-        Path(insightface.__file__).parent / "data" / "images" / "Tom_Hanks_54745.png"
-    )
+    sample_path = Path(insightface.__file__).parent / "data" / "images" / "Tom_Hanks_54745.png"
     raw = cv2.imread(str(sample_path))
     if raw is None:
         raise FileNotFoundError(f"Gambar uji bawaan tidak ditemukan: {sample_path}")
@@ -158,10 +155,10 @@ def build_synthetic_gallery(
     anchor_embedding: FaceEmbedding,
     num_identities: int = 50,
     samples_per_identity: int = 5,
-) -> List[GalleryEntry]:
+) -> list[GalleryEntry]:
     """Buat galeri vektor sintetis HANYA untuk benchmark latensi pencocokan 1:N."""
     rng = np.random.default_rng(12345)
-    gallery: List[GalleryEntry] = [GalleryEntry("BENCH-ANCHOR", (anchor_embedding,))]
+    gallery: list[GalleryEntry] = [GalleryEntry("BENCH-ANCHOR", (anchor_embedding,))]
     for idx in range(1, num_identities):
         samples = []
         for _ in range(samples_per_identity):
@@ -178,8 +175,8 @@ def build_synthetic_gallery(
     return gallery
 
 
-def run_benchmark(warmup_runs: int = 5, timed_runs: int = 50) -> Dict[str, Any]:
-    report: Dict[str, Any] = {
+def run_benchmark(warmup_runs: int = 5, timed_runs: int = 50) -> dict[str, Any]:
+    report: dict[str, Any] = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "system": {
             "python": sys.version.split()[0],
@@ -262,12 +259,12 @@ def run_benchmark(warmup_runs: int = 5, timed_runs: int = 50) -> Dict[str, Any]:
         matcher.identify(e, gallery)
 
     # 4. Timed CPU benchmarks per stage
-    det_times: List[float] = []
-    qual_times: List[float] = []
-    align_times: List[float] = []
-    rec_times: List[float] = []
-    match_times: List[float] = []
-    e2e_times: List[float] = []
+    det_times: list[float] = []
+    qual_times: list[float] = []
+    align_times: list[float] = []
+    rec_times: list[float] = []
+    match_times: list[float] = []
+    e2e_times: list[float] = []
 
     for _ in range(timed_runs):
         t_all = time.perf_counter()
@@ -290,7 +287,7 @@ def run_benchmark(warmup_runs: int = 5, timed_runs: int = 50) -> Dict[str, Any]:
         rec_times.append((time.perf_counter() - t) * 1000.0)
 
         t = time.perf_counter()
-        m = matcher.identify(e, gallery)
+        matcher.identify(e, gallery)
         match_times.append((time.perf_counter() - t) * 1000.0)
 
         e2e_times.append((time.perf_counter() - t_all) * 1000.0)
@@ -308,16 +305,24 @@ def run_benchmark(warmup_runs: int = 5, timed_runs: int = 50) -> Dict[str, Any]:
     # 5. Functional verification on sample flipped image & group image
     flipped = cv2.flip(img, 1)
     f_det = detector.detect(flipped)[0]
-    f_emb = recognizer.extract(aligner.align(flipped, f_det))
+    f_aligned = aligner.align(flipped, f_det)
+    if f_aligned is None:
+        raise RuntimeError("Alignment gagal pada citra uji flip")
+    f_emb = recognizer.extract(f_aligned)
     same_match = matcher.identify(f_emb, gallery)
 
     import insightface
 
     group_path = Path(insightface.__file__).parent / "data" / "images" / "t1.jpg"
     group_img = cv2.imread(str(group_path))
+    if group_img is None:
+        raise FileNotFoundError(f"Gambar uji grup tidak ditemukan: {group_path}")
     group_dets = detector.detect(group_img)
     group_quality = checker.check(group_dets, image=group_img)
-    diff_emb = recognizer.extract(aligner.align(group_img, group_dets[0]))
+    diff_aligned = aligner.align(group_img, group_dets[0])
+    if diff_aligned is None:
+        raise RuntimeError("Alignment gagal pada citra uji grup")
+    diff_emb = recognizer.extract(diff_aligned)
     diff_match = matcher.identify(diff_emb, gallery)
 
     report["sanity_checks"] = {

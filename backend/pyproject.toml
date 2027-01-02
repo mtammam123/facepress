@@ -1,0 +1,43 @@
+[project]
+name = "facepress-backend"
+version = "0.1.0"
+description = "FacePress backend — Computer Vision core (F1) and future FastAPI service (F2+)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "integration: pengujian menggunakan file model ONNX nyata di backend/models/",
+    "reference: pengujian pembandingan terhadap paket opsional insightface",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = [".", "tests"]
+exclude = [".venv", "models", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = ["."]
+files = ["app", "benchmark_cv.py", "smoke_test.py"]
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = ["cv2.*", "onnx.*", "onnxruntime.*", "skimage.*", "insightface.*"]
+ignore_missing_imports = true

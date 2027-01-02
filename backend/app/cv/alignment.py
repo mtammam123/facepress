@@ -8,7 +8,6 @@ pada InsightFace.
 from __future__ import annotations
 
 import logging
-from typing import Optional, Tuple
 
 import cv2
 import numpy as np
@@ -37,7 +36,7 @@ REFERENCE_LANDMARKS = np.array(
 
 def estimate_similarity_matrix(
     landmarks: np.ndarray,
-    output_size: Tuple[int, int] = (112, 112),
+    output_size: tuple[int, int] = (112, 112),
 ) -> np.ndarray:
     """Hitung matriks similarity transform 2x3 dari 5 landmark ke template ArcFace."""
     lm_arr = np.asarray(landmarks, dtype=np.float32)
@@ -75,8 +74,8 @@ class FaceAligner:
 
     def __init__(
         self,
-        output_size: Optional[Tuple[int, int]] = None,
-        config: Optional[AlignmentConfig] = None,
+        output_size: tuple[int, int] | None = None,
+        config: AlignmentConfig | None = None,
     ) -> None:
         base = config or AlignmentConfig()
         if output_size is not None:
@@ -89,7 +88,7 @@ class FaceAligner:
             self.config = base
         self.output_size = self.config.output_size
 
-    def align(self, image: np.ndarray, detection: Detection) -> Optional[np.ndarray]:
+    def align(self, image: np.ndarray, detection: Detection) -> np.ndarray | None:
         """Align wajah dari gambar asli menggunakan 5 landmarks.
 
         Args:
@@ -103,9 +102,7 @@ class FaceAligner:
         validate_bgr_image(image)
         if detection.landmarks is None:
             if self.config.allow_bbox_fallback:
-                logger.warning(
-                    "Landmarks tidak tersedia; menggunakan fallback crop bounding box."
-                )
+                logger.warning("Landmarks tidak tersedia; menggunakan fallback crop bounding box.")
                 return self._crop_fallback(image, detection)
             raise AlignmentError("Facial landmarks wajib tersedia untuk alignment wajah.")
 
@@ -117,9 +114,7 @@ class FaceAligner:
             borderValue=self.config.border_value,
         )
 
-    def _crop_fallback(
-        self, image: np.ndarray, detection: Detection
-    ) -> Optional[np.ndarray]:
+    def _crop_fallback(self, image: np.ndarray, detection: Detection) -> np.ndarray | None:
         """Fallback crop bounding box ketika alignment eksplisit diizinkan."""
         x1, y1, x2, y2 = (int(v) for v in detection.bbox)
         img_h, img_w = image.shape[:2]

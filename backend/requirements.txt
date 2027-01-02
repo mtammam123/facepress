@@ -1,15 +1,15 @@
-# FacePress — Backend Runtime Dependencies (CPU Baseline, F1 Finalization)
+# FacePress — Backend Runtime Dependencies (CPU Baseline)
 #
-# ATURAN PENTING (hindari konflik binary):
+# ATURAN PENTING (hindari konflik binary namespace):
 # 1. Jangan memasang `onnxruntime` dan `onnxruntime-gpu` sekaligus.
-#    Baseline F1 menggunakan `onnxruntime` (CPUExecutionProvider).
-#    Untuk jalur GPU opsional, gunakan environment terpisah dengan
+#    Baseline CPU menggunakan `onnxruntime` (CPUExecutionProvider).
+#    Untuk jalur GPU opsional di environment terpisah, gunakan
 #    `onnxruntime-gpu<1.27` (CUDA 12.x) atau CUDA 13.x + cuDNN 9.x (ORT >=1.27).
 # 2. Jangan memasang `opencv-python` dan `opencv-python-headless` sekaligus.
-#    Backend tidak membutuhkan GUI OpenCV, sehingga gunakan headless.
-# 3. Paket `insightface` hanya digunakan untuk verifikasi referensi di test suite
-#    (dan menarik `onnxruntime` + `opencv-python` sebagai dependency transitif).
-#    Jangan mengimpor `insightface`, `torch`, atau `ultralytics` di runtime `backend/app/`.
+#    Backend tidak membutuhkan GUI OpenCV, sehingga wajib memakai headless.
+# 3. Dependensi development/testing ada di `requirements-dev.txt`.
+#    Dependensi verifikasi referensi opsional (`insightface`, `onnx`) ada di
+#    `requirements-verify.txt` dan TIDAK boleh dipasang di environment runtime.
 
 # --- ONNX Runtime (CPU Baseline) ---
 onnxruntime==1.32.0
@@ -21,3 +21,11 @@ protobuf==7.37.1
 numpy==2.6.0
 opencv-python-headless==5.1.0.95
 scikit-image==0.26.0
+
+# --- Transitive deps scikit-image (dikunci untuk reproduksibilitas Python 3.13) ---
+ImageIO==2.39.0
+lazy-loader==0.6
+networkx==3.7
+pillow==13.0.0
+scipy==1.18.1
+tifffile==2026.12.12

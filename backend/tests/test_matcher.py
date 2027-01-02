@@ -5,10 +5,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from backend.app.cv.config import MatcherConfig
-from backend.app.cv.exceptions import EmbeddingDimensionError
-from backend.app.cv.interface import FaceEmbedding, GalleryEntry
-from backend.app.cv.matcher import FaceMatcher, cosine_similarity
+from app.cv.config import MatcherConfig
+from app.cv.exceptions import EmbeddingDimensionError
+from app.cv.interface import FaceEmbedding, GalleryEntry
+from app.cv.matcher import FaceMatcher, cosine_similarity
 
 
 def _make_emb(values: list[float], model_id: str = "mobilefacenet_webface600k") -> FaceEmbedding:

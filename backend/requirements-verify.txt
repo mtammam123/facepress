@@ -1,0 +1,14 @@
+# FacePress — Optional Reference Verification Dependencies (ISOLATED VENV ONLY)
+#
+# PERINGATAN:
+# JANGAN memasang file ini di environment produksi/runtime atau di venv yang
+# memakai `onnxruntime-gpu` maupun `opencv-python-headless`!
+# `insightface==2.2` secara otomatis menarik `onnxruntime` (CPU) dan
+# `opencv-python` (non-headless) sebagai dependensi wajibnya.
+#
+# Gunakan hanya di virtual environment terpisah untuk:
+# - membandingkan output deteksi/alignment/embedding dengan referensi resmi
+# - menginspeksi skema graph ONNX (`onnx`)
+
+insightface==2.2
+onnx==1.24.0
