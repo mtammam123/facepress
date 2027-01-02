@@ -10,8 +10,9 @@ ke ukuran gambar asli.
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -26,9 +27,9 @@ logger = logging.getLogger(__name__)
 
 def letterbox_image(
     image: np.ndarray,
-    input_size: Tuple[int, int] = (640, 640),
+    input_size: tuple[int, int] = (640, 640),
     pad_value: int = 0,
-) -> Tuple[np.ndarray, float, Tuple[int, int]]:
+) -> tuple[np.ndarray, float, tuple[int, int]]:
     """Resize gambar mempertahankan aspect ratio dengan zero-padding top-left.
 
     Pola ini sesuai dengan ``SCRFD._detect_candidates`` pada InsightFace
@@ -67,7 +68,7 @@ def letterbox_image(
 def distance2bbox(
     points: np.ndarray,
     distance: np.ndarray,
-    max_shape: Optional[Tuple[int, int]] = None,
+    max_shape: tuple[int, int] | None = None,
 ) -> np.ndarray:
     """Decode jarak (left, top, right, bottom) terhadap anchor center ke ``[x1, y1, x2, y2]``."""
     x1 = points[:, 0] - distance[:, 0]
@@ -86,7 +87,7 @@ def distance2bbox(
 def distance2kps(
     points: np.ndarray,
     distance: np.ndarray,
-    max_shape: Optional[Tuple[int, int]] = None,
+    max_shape: tuple[int, int] | None = None,
 ) -> np.ndarray:
     """Decode offset 5 landmark (10 nilai) terhadap anchor center."""
     preds = []
@@ -107,7 +108,7 @@ def nms_boxes(
     scores: np.ndarray,
     iou_threshold: float = 0.40,
     score_threshold: float = 0.0,
-) -> List[int]:
+) -> list[int]:
     """Non-Maximum Suppression (greedy IoU) untuk box format ``[x1, y1, x2, y2]``.
 
     Menggunakan definisi area ``(x2 - x1 + 1) * (y2 - y1 + 1)`` agar konsisten
@@ -129,8 +130,10 @@ def nms_boxes(
     y2 = boxes_arr[:, 3]
     areas = (x2 - x1 + 1.0) * (y2 - y1 + 1.0)
 
-    order = valid_idx[np.argsort(-scores_arr[valid_idx], kind="stable")]
-    keep: List[int] = []
+    order: np.ndarray = np.asarray(
+        valid_idx[np.argsort(-scores_arr[valid_idx], kind="stable")], dtype=np.intp
+    )
+    keep: list[int] = []
 
     while order.size > 0:
         i = int(order[0])
@@ -162,9 +165,9 @@ class SCRFDDetector(DetectorInterface):
     def __init__(
         self,
         model_path: str | Path,
-        config: Optional[DetectorConfig] = None,
-        providers: Optional[Sequence[str]] = None,
-        expected_sha256: Optional[str] = None,
+        config: DetectorConfig | None = None,
+        providers: Sequence[str] | None = None,
+        expected_sha256: str | None = None,
     ) -> None:
         self.config = config or DetectorConfig()
         resolved_providers = providers if providers is not None else self.config.providers
@@ -175,6 +178,7 @@ class SCRFDDetector(DetectorInterface):
         self.session, self._model_info = load_onnx_session(
             model_path,
             expected_sha256=resolved_sha256,
+            require_hash=self.config.require_hash,
             providers=resolved_providers,
         )
         self.model_path = self._model_info.path
@@ -190,9 +194,24 @@ class SCRFDDetector(DetectorInterface):
             raise ModelValidationError(
                 f"Input SCRFD harus NCHW rank 4, diterima shape {input_shape}."
             )
+        in_c, in_h_spec, in_w_spec = input_shape[1], input_shape[2], input_shape[3]
+        if isinstance(in_c, int) and in_c != 3:
+            raise ModelValidationError(f"Channel input SCRFD harus 3 (RGB), diterima {in_c}.")
+        cfg_w, cfg_h = self.config.input_size
+        if isinstance(in_h_spec, int) and in_h_spec != cfg_h:
+            raise ModelValidationError(
+                f"Tinggi input statis model SCRFD ({in_h_spec}) tidak cocok dengan konfigurasi ({cfg_h})."
+            )
+        if isinstance(in_w_spec, int) and in_w_spec != cfg_w:
+            raise ModelValidationError(
+                f"Lebar input statis model SCRFD ({in_w_spec}) tidak cocok dengan konfigurasi ({cfg_w})."
+            )
 
+        if not self._model_info.outputs:
+            raise ModelValidationError("Model SCRFD tidak memiliki output tensor.")
         self._batched = len(self._model_info.outputs[0].shape) == 3
         output_count = len(self.output_names)
+        self._feat_stride_fpn: tuple[int, ...]
         if output_count == 6:
             self._fmc = 3
             self._feat_stride_fpn = (8, 16, 32)
@@ -218,7 +237,27 @@ class SCRFDDetector(DetectorInterface):
                 f"Jumlah output SCRFD tidak didukung: {output_count} (harus 6, 9, 10, atau 15)."
             )
 
-        self._center_cache: Dict[Tuple[int, int, int], np.ndarray] = {}
+        max_stride = max(self._feat_stride_fpn)
+        if cfg_w % max_stride != 0 or cfg_h % max_stride != 0:
+            raise ModelValidationError(
+                f"input_size {self.config.input_size} harus kelipatan stride maksimum {max_stride} "
+                f"untuk varian SCRFD {output_count}-output."
+            )
+
+        # Validasi jumlah anchor jika dimensi output statis.
+        for idx, stride in enumerate(self._feat_stride_fpn):
+            expected_anchors = (cfg_h // stride) * (cfg_w // stride) * self._num_anchors
+            out_shape = self._model_info.outputs[idx].shape
+            anchor_axis = 1 if self._batched else 0
+            if len(out_shape) > anchor_axis and isinstance(out_shape[anchor_axis], int):
+                if out_shape[anchor_axis] != expected_anchors:
+                    raise ModelValidationError(
+                        f"Dimensi output SCRFD indeks {idx} memiliki {out_shape[anchor_axis]} anchor, "
+                        f"diharapkan {expected_anchors} untuk input_size {self.config.input_size} (stride {stride})."
+                    )
+
+        self._center_cache: dict[tuple[int, int, int], np.ndarray] = {}
+        self._lock = threading.Lock()
         self._is_warmed = False
 
     @property
@@ -232,28 +271,42 @@ class SCRFDDetector(DetectorInterface):
         return self._use_kps
 
     def warmup(self) -> None:
-        """Jalankan dummy inference untuk inisialisasi buffer ONNX Runtime."""
-        in_w, in_h = self.config.input_size
-        dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
-        _ = self.session.run(self.output_names, {self.input_name: dummy})
-        self._is_warmed = True
-        logger.debug("SCRFD detector warmed up (%dx%d)", in_w, in_h)
+        """Jalankan dummy inference untuk inisialisasi buffer ONNX Runtime (thread-safe)."""
+        with self._lock:
+            in_w, in_h = self.config.input_size
+            dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
+            _ = self.session.run(self.output_names, {self.input_name: dummy})
+            self._is_warmed = True
+            logger.debug("SCRFD detector warmed up (%dx%d)", in_w, in_h)
+
+    def _ensure_warmed(self) -> None:
+        if not self._is_warmed:
+            with self._lock:
+                if not self._is_warmed:
+                    in_w, in_h = self.config.input_size
+                    dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
+                    _ = self.session.run(self.output_names, {self.input_name: dummy})
+                    self._is_warmed = True
+                    logger.debug("SCRFD detector warmed up (%dx%d)", in_w, in_h)
 
     def _anchor_centers(self, feat_h: int, feat_w: int, stride: int) -> np.ndarray:
         key = (feat_h, feat_w, stride)
-        cached = self._center_cache.get(key)
-        if cached is not None:
-            return cached
+        with self._lock:
+            cached = self._center_cache.get(key)
+            if cached is not None:
+                return cached
 
-        grid = np.stack(np.mgrid[:feat_h, :feat_w][::-1], axis=-1).astype(np.float32)
+        grid_y, grid_x = np.mgrid[:feat_h, :feat_w]
+        grid = np.stack((grid_x, grid_y), axis=-1).astype(np.float32)
         centers = (grid * stride).reshape((-1, 2))
         if self._num_anchors > 1:
             centers = np.stack([centers] * self._num_anchors, axis=1).reshape((-1, 2))
-        if len(self._center_cache) < 64:
-            self._center_cache[key] = centers
+        with self._lock:
+            if len(self._center_cache) < 64:
+                self._center_cache[key] = centers
         return centers
 
-    def _preprocess(self, image: np.ndarray) -> Tuple[np.ndarray, float, Tuple[int, int]]:
+    def _preprocess(self, image: np.ndarray) -> tuple[np.ndarray, float, tuple[int, int]]:
         """Letterbox gambar dan bentuk tensor NCHW float32 RGB."""
         canvas, scale, pad = letterbox_image(
             image,
@@ -274,18 +327,18 @@ class SCRFDDetector(DetectorInterface):
         self,
         outputs: Sequence[np.ndarray],
         scale: float,
-        pad: Tuple[int, int],
-        orig_shape: Tuple[int, int],
-        input_hw: Tuple[int, int],
-    ) -> List[Detection]:
+        pad: tuple[int, int],
+        orig_shape: tuple[int, int],
+        input_hw: tuple[int, int],
+    ) -> list[Detection]:
         """Decode multi-stride output SCRFD ke koordinat gambar asli lalu terapkan NMS."""
         input_h, input_w = input_hw
         fmc = self._fmc
         threshold = self.config.score_threshold
 
-        scores_list: List[np.ndarray] = []
-        bboxes_list: List[np.ndarray] = []
-        kpss_list: List[np.ndarray] = []
+        scores_list: list[np.ndarray] = []
+        bboxes_list: list[np.ndarray] = []
+        kpss_list: list[np.ndarray] = []
 
         for idx, stride in enumerate(self._feat_stride_fpn):
             if self._batched:
@@ -357,7 +410,7 @@ class SCRFDDetector(DetectorInterface):
         if self.config.max_detections > 0:
             keep = keep[: self.config.max_detections]
 
-        detections: List[Detection] = []
+        detections: list[Detection] = []
         for idx in keep:
             x1, y1, x2, y2 = all_bboxes[idx]
             x1 = float(np.clip(x1, 0.0, float(orig_w)))
@@ -367,7 +420,7 @@ class SCRFDDetector(DetectorInterface):
             if x2 <= x1 or y2 <= y1:
                 continue
 
-            lm: Optional[np.ndarray] = None
+            lm: np.ndarray | None = None
             if all_kpss is not None:
                 lm = all_kpss[idx].copy()
                 lm[:, 0] = np.clip(lm[:, 0], 0.0, float(orig_w))
@@ -383,11 +436,10 @@ class SCRFDDetector(DetectorInterface):
 
         return detections
 
-    def detect(self, image: np.ndarray) -> List[Detection]:
+    def detect(self, image: np.ndarray) -> list[Detection]:
         """Deteksi wajah dalam gambar BGR dan kembalikan koordinat pada gambar asli."""
         validate_bgr_image(image)
-        if not self._is_warmed:
-            self.warmup()
+        self._ensure_warmed()
 
         orig_h, orig_w = image.shape[:2]
         blob, scale, pad = self._preprocess(image)

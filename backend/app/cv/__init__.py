@@ -5,12 +5,13 @@ Pipeline:
     Recognizer (MobileFaceNet@WebFace600K) -> Matcher (cosine similarity + margin)
 """
 
-from .alignment import FaceAligner, REFERENCE_LANDMARKS, estimate_similarity_matrix
+from .alignment import REFERENCE_LANDMARKS, FaceAligner, estimate_similarity_matrix
 from .config import (
     MOBILEFACENET_SPEC,
     MOBILEFACENET_WEBFACE600K_SHA256,
     PROVISIONAL_MATCH_MARGIN,
     PROVISIONAL_MATCH_THRESHOLD,
+    REGISTRATION_POSES,
     SCRFD_500M_KPS_SHA256,
     SCRFD_500M_SPEC,
     AlignmentConfig,
@@ -19,6 +20,7 @@ from .config import (
     ModelSpec,
     QualityConfig,
     RecognizerConfig,
+    quality_config_for_pose,
 )
 from .detector import SCRFDDetector, distance2bbox, distance2kps, letterbox_image, nms_boxes
 from .exceptions import (
@@ -61,6 +63,7 @@ from .quality import (
     ERR_NO_FACE,
     ERR_TOO_BRIGHT,
     ERR_TOO_DARK,
+    QUALITY_ERROR_TO_API_CODE,
     FaceQualityChecker,
     QualityResult,
 )
@@ -106,9 +109,11 @@ __all__ = [
     "ModelValidationError",
     "PROVISIONAL_MATCH_MARGIN",
     "PROVISIONAL_MATCH_THRESHOLD",
+    "QUALITY_ERROR_TO_API_CODE",
     "QualityConfig",
     "QualityResult",
     "REFERENCE_LANDMARKS",
+    "REGISTRATION_POSES",
     "RecognizerConfig",
     "RecognizerInterface",
     "SCRFDDetector",
@@ -123,6 +128,7 @@ __all__ = [
     "letterbox_image",
     "load_onnx_session",
     "nms_boxes",
+    "quality_config_for_pose",
     "validate_bgr_image",
     "validate_model_file",
 ]

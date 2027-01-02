@@ -8,19 +8,23 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.app.cv.config import (
+from app.cv.config import (
     MOBILEFACENET_SPEC,
-    MatcherConfig,
+    MOBILEFACENET_WEBFACE600K_SHA256,
+    SCRFD_500M_KPS_SHA256,
     SCRFD_500M_SPEC,
+    DetectorConfig,
+    MatcherConfig,
+    RecognizerConfig,
 )
-from backend.app.cv.exceptions import (
+from app.cv.exceptions import (
     ModelHashMismatchError,
     ModelLoadError,
     ModelNotFoundError,
     ModelValidationError,
 )
-from backend.app.cv.interface import Detection, FaceEmbedding, MatchResult
-from backend.app.cv.model_utils import compute_sha256, load_onnx_session, validate_model_file
+from app.cv.interface import Detection, FaceEmbedding, MatchResult
+from app.cv.model_utils import compute_sha256, load_onnx_session, validate_model_file
 
 
 def test_detection_dataclass() -> None:
@@ -119,3 +123,61 @@ def test_model_specs_have_valid_sha256() -> None:
     for spec in (SCRFD_500M_SPEC, MOBILEFACENET_SPEC):
         assert len(spec.expected_sha256) == 64
         assert all(ch in "0123456789abcdef" for ch in spec.expected_sha256)
+
+
+def test_validate_model_require_hash_missing_raises(tmp_path: Path) -> None:
+    f = tmp_path / "dummy.onnx"
+    f.write_bytes(b"abc")
+    with pytest.raises(ModelValidationError, match="expected_sha256"):
+        validate_model_file(f, expected_sha256=None, require_hash=True)
+
+
+def test_validate_model_require_hash_matching_passes(tmp_path: Path) -> None:
+    content = b"FacePress verified content"
+    f = tmp_path / "dummy.onnx"
+    f.write_bytes(content)
+    digest = hashlib.sha256(content).hexdigest()
+    path, size, actual = validate_model_file(f, expected_sha256=digest.upper(), require_hash=True)
+    assert path == f.resolve()
+    assert size == len(content)
+    assert actual == digest
+
+
+def test_default_configs_enforce_sha256_integrity() -> None:
+    det_cfg = DetectorConfig()
+    rec_cfg = RecognizerConfig()
+    assert det_cfg.require_hash is True
+    assert det_cfg.expected_sha256 == SCRFD_500M_KPS_SHA256
+    assert rec_cfg.require_hash is True
+    assert rec_cfg.expected_sha256 == MOBILEFACENET_WEBFACE600K_SHA256
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"input_size": (0, 640)},
+        {"input_size": (640, -32)},
+        {"input_size": (600, 600)},  # bukan kelipatan 32
+        {"score_threshold": 0.0},
+        {"score_threshold": 1.2},
+        {"nms_iou_threshold": 0.0},
+        {"max_detections": -1},
+        {"input_std": 0.0},
+    ],
+)
+def test_detector_config_rejects_invalid_values(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        DetectorConfig(**kwargs)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"input_size": (0, 112)},
+        {"embedding_dim": 0},
+        {"input_std": -1.0},
+    ],
+)
+def test_recognizer_config_rejects_invalid_values(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        RecognizerConfig(**kwargs)  # type: ignore[arg-type]

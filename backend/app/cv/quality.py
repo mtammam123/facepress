@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -40,40 +39,63 @@ ERR_MISSING_LANDMARKS = "MISSING_LANDMARKS"
 ERR_INVALID_LANDMARKS = "INVALID_LANDMARKS"
 ERR_EXTREME_POSE = "EXTREME_POSE"
 
+# Pemetaan sub-kode diagnostik modul CV ke kode error API kasar
+# sesuai docs/API_SPECIFICATION.md dan docs/SRS.md.
+QUALITY_ERROR_TO_API_CODE: dict[str, str] = {
+    ERR_NO_FACE: "NO_FACE",
+    ERR_MULTIPLE_FACES: "MULTIPLE_FACES",
+    ERR_FACE_TOO_SMALL: "POOR_QUALITY",
+    ERR_IMAGE_BLURRY: "POOR_QUALITY",
+    ERR_TOO_DARK: "POOR_QUALITY",
+    ERR_TOO_BRIGHT: "POOR_QUALITY",
+    ERR_FACE_OUT_OF_BOUNDS: "POOR_QUALITY",
+    ERR_MISSING_LANDMARKS: "POOR_QUALITY",
+    ERR_INVALID_LANDMARKS: "POOR_QUALITY",
+    ERR_EXTREME_POSE: "POOR_QUALITY",
+}
+
 
 @dataclass
 class QualityResult:
     """Hasil pemeriksaan kualitas wajah lengkap dengan metrik diagnostik."""
 
     is_acceptable: bool
-    reasons: List[str]
+    reasons: list[str]
     face_count: int
-    largest_face_bbox: Optional[Tuple[float, float, float, float]] = None
-    blur_score: Optional[float] = None
-    brightness_score: Optional[float] = None
-    eye_distance_ratio: Optional[float] = None
-    eye_roll_degrees: Optional[float] = None
-    yaw_asymmetry_ratio: Optional[float] = None
-    error_codes: List[str] = field(default_factory=list)
-    selected_detection: Optional[Detection] = None
+    largest_face_bbox: tuple[float, float, float, float] | None = None
+    blur_score: float | None = None
+    brightness_score: float | None = None
+    eye_distance_ratio: float | None = None
+    eye_roll_degrees: float | None = None
+    yaw_asymmetry_ratio: float | None = None
+    error_codes: list[str] = field(default_factory=list)
+    selected_detection: Detection | None = None
 
     @property
-    def error_code(self) -> Optional[str]:
+    def error_code(self) -> str | None:
         """Kode kesalahan utama (pertama) jika ditolak, atau None jika lolos."""
         return self.error_codes[0] if self.error_codes else None
+
+    @property
+    def api_error_code(self) -> str | None:
+        """Kode error API terstandar (NO_FACE, MULTIPLE_FACES, atau POOR_QUALITY)."""
+        primary = self.error_code
+        if primary is None:
+            return None
+        return QUALITY_ERROR_TO_API_CODE.get(primary, "POOR_QUALITY")
 
 
 class FaceQualityChecker:
     """Pemeriksa kualitas wajah dengan konfigurasi terpisah."""
 
-    def __init__(self, config: Optional[QualityConfig] = None) -> None:
+    def __init__(self, config: QualityConfig | None = None) -> None:
         self.config = config or QualityConfig()
 
     def check(
         self,
-        detections: List[Detection],
-        image: Optional[np.ndarray] = None,
-        image_shape: Optional[Tuple[int, int]] = None,
+        detections: list[Detection],
+        image: np.ndarray | None = None,
+        image_shape: tuple[int, int] | None = None,
     ) -> QualityResult:
         """Evaluasi kualitas wajah dari hasil deteksi dan gambar asli.
 
@@ -97,9 +119,7 @@ class FaceQualityChecker:
             if img_h <= 0 or img_w <= 0:
                 raise InvalidImageError(f"image_shape tidak valid: {image_shape}.")
         else:
-            raise InvalidImageError(
-                "Harus menyediakan argumen 'image' atau 'image_shape'."
-            )
+            raise InvalidImageError("Harus menyediakan argumen 'image' atau 'image_shape'.")
 
         cfg = self.config
         valid_detections = [d for d in detections if d.confidence >= cfg.min_confidence]
@@ -128,8 +148,8 @@ class FaceQualityChecker:
         face_w = x2 - x1
         face_h = y2 - y1
 
-        error_codes: List[str] = []
-        reasons: List[str] = []
+        error_codes: list[str] = []
+        reasons: list[str] = []
 
         # 2. Ukuran wajah
         if face_w < cfg.min_face_size or face_h < cfg.min_face_size:
@@ -141,24 +161,20 @@ class FaceQualityChecker:
         # 3. Posisi wajah (margin dari tepi frame)
         if not self._check_position(selected.bbox, img_w, img_h):
             error_codes.append(ERR_FACE_OUT_OF_BOUNDS)
-            reasons.append(
-                "Posisi wajah terlalu dekat dengan tepi frame atau terpotong"
-            )
+            reasons.append("Posisi wajah terlalu dekat dengan tepi frame atau terpotong")
 
         # 4. Kualitas landmark & estimasi pose sederhana
-        eye_dist_ratio: Optional[float] = None
-        eye_roll_deg: Optional[float] = None
-        yaw_asym: Optional[float] = None
-        lm_codes, lm_reasons, lm_metrics = self._check_landmarks(
-            selected, img_w, img_h
-        )
+        eye_dist_ratio: float | None = None
+        eye_roll_deg: float | None = None
+        yaw_asym: float | None = None
+        lm_codes, lm_reasons, lm_metrics = self._check_landmarks(selected, img_w, img_h)
         error_codes.extend(lm_codes)
         reasons.extend(lm_reasons)
         eye_dist_ratio, eye_roll_deg, yaw_asym = lm_metrics
 
         # 5 & 6. Blur dan pencahayaan (memerlukan citra asli)
-        blur_score: Optional[float] = None
-        brightness_score: Optional[float] = None
+        blur_score: float | None = None
+        brightness_score: float | None = None
         if image is not None:
             crop = self._extract_crop(image, selected.bbox)
             if crop is None:
@@ -202,7 +218,7 @@ class FaceQualityChecker:
         )
 
     def _check_position(
-        self, bbox: Tuple[float, float, float, float], img_w: int, img_h: int
+        self, bbox: tuple[float, float, float, float], img_w: int, img_h: int
     ) -> bool:
         x1, y1, x2, y2 = bbox
         margin_x = img_w * self.config.min_edge_margin_ratio
@@ -216,8 +232,8 @@ class FaceQualityChecker:
         return True
 
     def _extract_crop(
-        self, image: np.ndarray, bbox: Tuple[float, float, float, float]
-    ) -> Optional[np.ndarray]:
+        self, image: np.ndarray, bbox: tuple[float, float, float, float]
+    ) -> np.ndarray | None:
         img_h, img_w = image.shape[:2]
         x1 = max(0, int(math.floor(bbox[0])))
         y1 = max(0, int(math.floor(bbox[1])))
@@ -229,17 +245,15 @@ class FaceQualityChecker:
         return crop if crop.size > 0 else None
 
     def _compute_blur(self, gray_crop: np.ndarray) -> float:
-        resized = cv2.resize(
-            gray_crop, self.config.blur_eval_size, interpolation=cv2.INTER_LINEAR
-        )
+        resized = cv2.resize(gray_crop, self.config.blur_eval_size, interpolation=cv2.INTER_LINEAR)
         laplacian = cv2.Laplacian(resized, cv2.CV_64F)
         return float(laplacian.var())
 
     def _check_landmarks(
         self, detection: Detection, img_w: int, img_h: int
-    ) -> Tuple[List[str], List[str], Tuple[Optional[float], Optional[float], Optional[float]]]:
-        codes: List[str] = []
-        reasons: List[str] = []
+    ) -> tuple[list[str], list[str], tuple[float | None, float | None, float | None]]:
+        codes: list[str] = []
+        reasons: list[str] = []
         cfg = self.config
 
         lm = detection.landmarks

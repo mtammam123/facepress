@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 import onnxruntime as ort
@@ -34,7 +34,7 @@ class ModelIOSpec:
     """Ringkasan input/output session ONNX Runtime."""
 
     name: str
-    shape: Tuple[object, ...]
+    shape: tuple[object, ...]
     type: str
 
 
@@ -45,10 +45,10 @@ class LoadedModelInfo:
     path: Path
     size_bytes: int
     sha256: str
-    active_providers: Tuple[str, ...]
-    requested_providers: Tuple[str, ...]
-    inputs: Tuple[ModelIOSpec, ...]
-    outputs: Tuple[ModelIOSpec, ...]
+    active_providers: tuple[str, ...]
+    requested_providers: tuple[str, ...]
+    inputs: tuple[ModelIOSpec, ...]
+    outputs: tuple[ModelIOSpec, ...]
 
 
 def compute_sha256(file_path: str | Path) -> str:
@@ -79,20 +79,23 @@ def compute_sha256(file_path: str | Path) -> str:
 
 def validate_model_file(
     model_path: str | Path,
-    expected_sha256: Optional[str] = None,
-) -> Tuple[Path, int, str]:
+    expected_sha256: str | None = None,
+    *,
+    require_hash: bool = False,
+) -> tuple[Path, int, str]:
     """Validasi keberadaan, format, ukuran, dan SHA-256 file model ONNX.
 
     Args:
         model_path: Path menuju file `.onnx`.
-        expected_sha256: Hash SHA-256 yang diharapkan (opsional, case-insensitive).
+        expected_sha256: Hash SHA-256 yang diharapkan (case-insensitive).
+        require_hash: Bila True, tolak pemuatan bila ``expected_sha256`` tidak tersedia.
 
     Returns:
         Tuple ``(resolved_path, size_bytes, actual_sha256)``.
 
     Raises:
         ModelNotFoundError: File tidak ditemukan.
-        ModelValidationError: Bukan file reguler, ekstensi tidak valid, atau kosong.
+        ModelValidationError: Bukan file reguler, ekstensi tidak valid, kosong, atau hash wajib tidak ada.
         ModelHashMismatchError: SHA-256 aktual berbeda dengan ``expected_sha256``.
     """
     path = Path(model_path)
@@ -110,14 +113,17 @@ def validate_model_file(
         raise ModelValidationError(f"File model kosong (0 byte): {path}")
 
     actual_sha256 = compute_sha256(path)
-    if expected_sha256 is not None:
+    if expected_sha256 is None:
+        if require_hash:
+            raise ModelValidationError(
+                f"Verifikasi SHA-256 wajib untuk '{path.name}', tetapi expected_sha256 tidak tersedia."
+            )
+    else:
         normalized_expected = expected_sha256.strip().lower()
         if len(normalized_expected) != 64 or not all(
             ch in "0123456789abcdef" for ch in normalized_expected
         ):
-            raise ModelValidationError(
-                "Format expected_sha256 tidak valid; harus 64 karakter hex."
-            )
+            raise ModelValidationError("Format expected_sha256 tidak valid; harus 64 karakter hex.")
         if actual_sha256 != normalized_expected:
             raise ModelHashMismatchError(
                 f"SHA-256 mismatch untuk {path.name}: "
@@ -130,10 +136,11 @@ def validate_model_file(
 def load_onnx_session(
     model_path: str | Path,
     *,
-    expected_sha256: Optional[str] = None,
-    providers: Optional[Sequence[str]] = None,
-    sess_options: Optional[ort.SessionOptions] = None,
-) -> Tuple[ort.InferenceSession, LoadedModelInfo]:
+    expected_sha256: str | None = None,
+    require_hash: bool = False,
+    providers: Sequence[str] | None = None,
+    sess_options: ort.SessionOptions | None = None,
+) -> tuple[ort.InferenceSession, LoadedModelInfo]:
     """Validasi file model dan buat ONNX Runtime InferenceSession.
 
     Jika ``providers`` tidak diberikan, gunakan ``["CPUExecutionProvider"]``.
@@ -144,12 +151,12 @@ def load_onnx_session(
         ModelNotFoundError, ModelValidationError, ModelHashMismatchError, ModelLoadError
     """
     resolved_path, size_bytes, sha256 = validate_model_file(
-        model_path, expected_sha256=expected_sha256
+        model_path, expected_sha256=expected_sha256, require_hash=require_hash
     )
 
     requested = tuple(providers) if providers is not None else ("CPUExecutionProvider",)
     available = set(ort.get_available_providers())
-    usable: List[str] = [p for p in requested if p in available]
+    usable: list[str] = [p for p in requested if p in available]
     if not usable:
         if "CPUExecutionProvider" in available:
             logger.warning(
@@ -170,9 +177,7 @@ def load_onnx_session(
             providers=usable,
         )
     except Exception as exc:
-        raise ModelLoadError(
-            f"Gagal memuat model ONNX '{resolved_path.name}': {exc}"
-        ) from exc
+        raise ModelLoadError(f"Gagal memuat model ONNX '{resolved_path.name}': {exc}") from exc
 
     active = tuple(session.get_providers())
     inputs = tuple(

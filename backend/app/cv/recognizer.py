@@ -9,8 +9,9 @@ Output: vektor embedding 512 dimensi, L2-normalized.
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Sequence
 
 import cv2
 import numpy as np
@@ -40,9 +41,9 @@ class MobileFaceNetRecognizer(RecognizerInterface):
     def __init__(
         self,
         model_path: str | Path,
-        config: Optional[RecognizerConfig] = None,
-        providers: Optional[Sequence[str]] = None,
-        expected_sha256: Optional[str] = None,
+        config: RecognizerConfig | None = None,
+        providers: Sequence[str] | None = None,
+        expected_sha256: str | None = None,
     ) -> None:
         self.config = config or RecognizerConfig()
         resolved_providers = providers if providers is not None else self.config.providers
@@ -53,6 +54,7 @@ class MobileFaceNetRecognizer(RecognizerInterface):
         self.session, self._model_info = load_onnx_session(
             model_path,
             expected_sha256=resolved_sha256,
+            require_hash=self.config.require_hash,
             providers=resolved_providers,
         )
         self.model_path = self._model_info.path
@@ -72,11 +74,11 @@ class MobileFaceNetRecognizer(RecognizerInterface):
             raise ModelValidationError(
                 f"Input recognizer harus NCHW rank 4, diterima {in_spec.shape}."
             )
-        in_h, in_w = in_spec.shape[2], in_spec.shape[3]
+        in_c, in_h, in_w = in_spec.shape[1], in_spec.shape[2], in_spec.shape[3]
+        if isinstance(in_c, int) and in_c != 3:
+            raise ModelValidationError(f"Channel input recognizer harus 3 (RGB), diterima {in_c}.")
         cfg_w, cfg_h = self.config.input_size
-        if (isinstance(in_h, int) and in_h != cfg_h) or (
-            isinstance(in_w, int) and in_w != cfg_w
-        ):
+        if (isinstance(in_h, int) and in_h != cfg_h) or (isinstance(in_w, int) and in_w != cfg_w):
             raise ModelValidationError(
                 f"Ukuran input model {(in_w, in_h)} tidak cocok dengan konfigurasi {self.config.input_size}."
             )
@@ -87,6 +89,7 @@ class MobileFaceNetRecognizer(RecognizerInterface):
                 f"Dimensi output model {out_dim} tidak cocok dengan konfigurasi {self.config.embedding_dim}."
             )
 
+        self._lock = threading.Lock()
         self._is_warmed = False
 
     @property
@@ -100,21 +103,30 @@ class MobileFaceNetRecognizer(RecognizerInterface):
         return self._model_info
 
     def warmup(self) -> None:
-        """Jalankan dummy inference untuk inisialisasi buffer ONNX Runtime."""
-        in_w, in_h = self.config.input_size
-        dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
-        _ = self.session.run(self.output_names, {self.input_name: dummy})
-        self._is_warmed = True
-        logger.debug("MobileFaceNet recognizer warmed up (%dx%d)", in_w, in_h)
+        """Jalankan dummy inference untuk inisialisasi buffer ONNX Runtime (thread-safe)."""
+        with self._lock:
+            in_w, in_h = self.config.input_size
+            dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
+            _ = self.session.run(self.output_names, {self.input_name: dummy})
+            self._is_warmed = True
+            logger.debug("MobileFaceNet recognizer warmed up (%dx%d)", in_w, in_h)
+
+    def _ensure_warmed(self) -> None:
+        if not self._is_warmed:
+            with self._lock:
+                if not self._is_warmed:
+                    in_w, in_h = self.config.input_size
+                    dummy = np.zeros((1, 3, in_h, in_w), dtype=np.float32)
+                    _ = self.session.run(self.output_names, {self.input_name: dummy})
+                    self._is_warmed = True
+                    logger.debug("MobileFaceNet recognizer warmed up (%dx%d)", in_w, in_h)
 
     def _preprocess(self, aligned_face: np.ndarray) -> np.ndarray:
         """Preprocess citra wajah ter-align BGR ke tensor (1, 3, H, W) float32 RGB."""
         validate_bgr_image(aligned_face)
         in_w, in_h = self.config.input_size
         if aligned_face.shape[1] != in_w or aligned_face.shape[0] != in_h:
-            aligned_face = cv2.resize(
-                aligned_face, (in_w, in_h), interpolation=cv2.INTER_LINEAR
-            )
+            aligned_face = cv2.resize(aligned_face, (in_w, in_h), interpolation=cv2.INTER_LINEAR)
         blob = cv2.dnn.blobFromImage(
             aligned_face,
             1.0 / self.config.input_std,
@@ -126,10 +138,8 @@ class MobileFaceNetRecognizer(RecognizerInterface):
 
     def extract(self, aligned_face: np.ndarray) -> FaceEmbedding:
         """Ekstraksi satu embedding wajah 512-d ter-normalisasi L2."""
-        if not self._is_warmed:
-            self.warmup()
-
         blob = self._preprocess(aligned_face)
+        self._ensure_warmed()
         output = self.session.run(self.output_names, {self.input_name: blob})[0]
         raw = np.asarray(output, dtype=np.float32).reshape(-1)
         if raw.shape[0] != self.config.embedding_dim:
@@ -150,7 +160,7 @@ class MobileFaceNetRecognizer(RecognizerInterface):
             model_id=self.config.model_id,
         )
 
-    def extract_batch(self, aligned_faces: Sequence[np.ndarray]) -> List[FaceEmbedding]:
+    def extract_batch(self, aligned_faces: Sequence[np.ndarray]) -> list[FaceEmbedding]:
         """Ekstraksi embedding untuk beberapa wajah ter-align secara berurutan.
 
         Catatan: Metadata output ``w600k_mbf.onnx`` mendeklarasikan shape ``[1, 512]``
