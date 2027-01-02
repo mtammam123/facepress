@@ -49,7 +49,7 @@ Implementasi pada `backend/app/cv/` tetap sesuai desain F1 (commit `26c0237`):
 | `docs/IMPLEMENTATION_PLAN.md` | Selaraskan deskripsi F0.2–F0.4 dan status finalisasi F1. |
 | `docs/TASK_CHECKLIST.md` | Perbarui catatan F0.2, F0.3, F0.4 (ditandai `[x]` sesuai verifikasi SHA-256 `buffalo_sc`), dan tautan laporan finalisasi pada F1.6. |
 | `backend/requirements.txt` | Ditetapkan sebagai **baseline runtime CPU** yang bersih dan bebas konflik (`onnxruntime==1.32.0`, `opencv-python-headless==5.1.0.95`, `scikit-image==0.26.0`, `numpy==2.6.0`, beserta dependency transitif ORT). |
-| `docs/reports/f1-finalization.md` | Laporan ini. |
+| `research/reports/f1-finalization.md` | Laporan ini (dipindahkan dari `docs/reports/` pada tahap repository hygiene). |
 
 ---
 

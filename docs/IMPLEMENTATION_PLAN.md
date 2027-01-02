@@ -14,7 +14,7 @@ Tujuan: tugas konkret per fase. Status dicatat di TASK_CHECKLIST.md. Pelaksanaan
 | F0.5 | Ajukan persetujuan pembimbing/institusi dan konsultasi penilaian dampak | Pengajuan terkirim |
 
 ## F1 Inti CV (`backend/app/cv`)
-> Status 2027-01-01: F1.1–F1.6 selesai & difinalisasi pada baseline CPU (`SCRFD-500M_KPS` + `MobileFaceNet@WebFace600K`). Laporan finalisasi: `docs/reports/f1-finalization.md`. Benchmark GPU opsional menunggu pembersihan konflik `onnxruntime`/`onnxruntime-gpu` dan kecocokan CUDA/cuDNN. Judul penelitian belum diubah (menunggu persetujuan).
+> Status 2027-01-01: F1.1–F1.6 selesai & difinalisasi pada baseline CPU (`SCRFD-500M_KPS` + `MobileFaceNet@WebFace600K`). Laporan finalisasi: `research/reports/f1-finalization.md`. Benchmark GPU opsional menunggu pembersihan konflik `onnxruntime`/`onnxruntime-gpu` dan kecocokan CUDA/cuDNN. Judul penelitian belum diubah (menunggu persetujuan).
 
 | ID | Tugas | Selesai bila |
 |---|---|---|

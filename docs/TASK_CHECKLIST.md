@@ -21,7 +21,7 @@ Tujuan: melacak kemajuan. Centang hanya setelah diverifikasi; tulis tanggal dan 
 - [x] F1.3 Cek kualitas dan jumlah wajah — 2027-01-01: `quality.py` (6 aspek, 10 kode error); 14/14 tes lulus
 - [x] F1.4 Alignment dan recognizer — 2027-01-01: `alignment.py` & `recognizer.py` (`w600k_mbf.onnx`); identik vs `norm_crop`, cosine > 0,99999 vs `ArcFaceONNX`
 - [x] F1.5 Matcher (T, M) — 2027-01-01: `matcher.py` (nilai sementara T=0,40, M=0,05, `calibrated=False`); 10/10 tes lulus
-- [x] F1.6 Skrip benchmark awal — 2027-01-01: `backend/benchmark_cv.py`; CPU p95 223,47 ms, peak RSS 192 MiB; finalisasi di `docs/reports/f1-finalization.md`
+- [x] F1.6 Skrip benchmark awal — 2027-01-01: `backend/benchmark_cv.py`; CPU p95 223,47 ms, peak RSS 192 MiB; finalisasi di `research/reports/f1-finalization.md`
 
 ## F2 Backend inti
 - [ ] F2.1 Kerangka FastAPI, konfigurasi per environment, validasi start
